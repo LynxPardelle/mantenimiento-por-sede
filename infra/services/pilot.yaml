@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: SedePulso - inscripcion, linea base y revisiones semanales del piloto
+Description: SedePulso - inscripcion, revisiones y decision privada del piloto
 Parameters:
   Environment: {Type: String, AllowedValues: [development, testing, production]}
   ApiId: {Type: String}
@@ -111,6 +111,30 @@ Resources:
     Properties:
       ApiId: !Ref ApiId
       RouteKey: 'POST /api/v1/sites/{siteId}/pilot/reviews/{week}/confirmation'
+      Target: !Sub 'integrations/${Integration}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref AuthorizerId
+  DecisionReadRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ApiId
+      RouteKey: 'GET /api/v1/sites/{siteId}/pilot/decision'
+      Target: !Sub 'integrations/${Integration}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref AuthorizerId
+  DecisionDraftRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ApiId
+      RouteKey: 'PUT /api/v1/sites/{siteId}/pilot/decision'
+      Target: !Sub 'integrations/${Integration}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref AuthorizerId
+  DecisionConfirmationRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ApiId
+      RouteKey: 'POST /api/v1/sites/{siteId}/pilot/decision/confirmation'
       Target: !Sub 'integrations/${Integration}'
       AuthorizationType: JWT
       AuthorizerId: !Ref AuthorizerId

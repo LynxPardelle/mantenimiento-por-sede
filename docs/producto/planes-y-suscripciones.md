@@ -37,6 +37,8 @@ El observador privado de TASK-006 aporta conteos y razones para evaluar el pilot
 
 ## Preparación para pagos posteriores
 
+El [cierre privado del piloto](../contracts/pilot-decision.md), TASK-023, permite conservar una oferta concreta y la respuesta declarada del rol decisor cuando se presenten. La captura no activa Operación o Red ni sustituye sus prestaciones pendientes; no modifica suscripciones, permisos, calendario o facturación. Las respuestas pendientes y las mediciones ausentes conservan ese estado. Su verificación y publicación se registran en el plan.
+
 1. Confirmar alcance, límites y precio de Operación con el piloto.
 2. Implementar las prestaciones que se vayan a vender y aplicar permisos/cupos desde el servidor.
 3. Añadir un dominio de suscripción separado de la identidad: estado, plan, sedes activas y vigencia. El usuario no podrá editar su derecho de acceso desde el cliente.

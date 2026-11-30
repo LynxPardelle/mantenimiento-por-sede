@@ -221,6 +221,7 @@ export function removeTechnicalPilot({ aws, tableName, organization }) {
     throw new Error("Invalid technical pilot cleanup");
   const rows = [
     { pk: { S: `ORG#${organization}#SITE#north` }, sk: { S: "PILOT" } },
+    { pk: { S: `ORG#${organization}#SITE#north` }, sk: { S: "PILOT#DECISION" } },
     ...[1, 2, 3, 4].map((week) => ({
       pk: { S: `ORG#${organization}#SITE#north` },
       sk: { S: `PILOT#WEEK#${week}` },
@@ -260,6 +261,14 @@ export function removeTechnicalPilot({ aws, tableName, organization }) {
     )
       throw new Error("Unexpected technical weekly review scope");
     const draft = key.sk.S === "PILOT" && item.status?.S === "draft";
+    const decision = key.sk.S === "PILOT#DECISION";
+    if (
+      decision &&
+      (classification !== "technical" || item.code?.S !== codeFor(organization) ||
+        !["draft", "confirmed"].includes(item.status?.S) ||
+        !/^[1-9]\d*$/.test(item.revision?.N || "") ||
+        !Number.isSafeInteger(Number(item.revision.N)))
+    ) throw new Error("Unexpected technical pilot decision scope or revision");
     if (
       key.sk.S === "PILOT" &&
       !draft &&
@@ -286,6 +295,8 @@ export function removeTechnicalPilot({ aws, tableName, organization }) {
         }
       : week
         ? { "#class": "classification", "#code": "code", "#week": "week" }
+        : decision
+          ? { "#class": "classification", "#code": "code", "#status": "status", "#revision": "revision" }
         : {
             "#class": "classification",
             "#status": "status",
@@ -304,6 +315,11 @@ export function removeTechnicalPilot({ aws, tableName, organization }) {
             ":code": { S: codeFor(organization) },
             ":week": { N: String(week) },
           }
+        : decision
+          ? {
+              ":technical": { S: "technical" }, ":code": { S: codeFor(organization) },
+              ":status": { S: item.status.S }, ":revision": { N: item.revision.N },
+            }
         : {
             ":technical": { S: "technical" },
             ":status": { S: draft ? "draft" : "enrolled" },
@@ -318,6 +334,8 @@ export function removeTechnicalPilot({ aws, tableName, organization }) {
         ? "#c.#class = :technical AND #c.#org = :org AND #c.#site = :site AND #c.#code = :code"
         : week
           ? "#class = :technical AND #code = :code AND #week = :week"
+          : decision
+            ? "#class = :technical AND #code = :code AND #status = :status AND #revision = :revision"
           : draft
             ? "#status = :status AND (attribute_not_exists(#class) OR #class = :technical)"
             : "#status = :status AND #class = :technical AND #code = :code",

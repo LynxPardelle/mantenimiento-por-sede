@@ -14,6 +14,13 @@ export const routes: Routes = [
     title: 'Crea tu cuenta · SedePulso',
   },
   {
+    path: 'app/piloto/cierre',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./pilot-decision/pilot-decision.page').then((module) => module.PilotDecisionPage),
+    title: 'Cierre del piloto · SedePulso',
+  },
+  {
     path: 'app/piloto/revisiones',
     canActivate: [sessionGuard],
     loadComponent: () =>

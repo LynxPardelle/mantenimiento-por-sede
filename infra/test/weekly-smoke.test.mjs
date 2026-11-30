@@ -55,6 +55,17 @@ const fixture = (classification) => ({
   },
 });
 
+test('maturation preserves a technical fixture that already has a decision before any writes',()=>{
+  const data=fixture('technical');
+  let wrote=false;
+  assert.throws(()=>module.matureTechnicalPilot({...args,aws:command=>{
+    if(command[1]==='transact-write-items'){wrote=true;return {};}
+    const key=JSON.parse(command[command.indexOf('--key')+1]);
+    return {Item:key.sk.S==='MEMBERSHIP'?data.member:key.sk.S==='PILOT'?data.pilot:key.sk.S.startsWith('COHORT#')?data.registry:key.sk.S==='PILOT#DECISION'?{classification:{S:'technical'},code:{S:code}}:undefined};
+  }}),/previously decided/);
+  assert.equal(wrote,false);
+});
+
 test("maturation rejects real or unrelated scope before writes and checks server-owned membership provenance", () => {
   assert.equal(typeof module.matureTechnicalPilot, "function");
   for (const override of [

@@ -1,0 +1,396 @@
+<a class="skip-link" href="/app/piloto/cierre#cierre">Ir al cierre del piloto</a>
+<header class="site-header">
+  <a class="brand" routerLink="/"
+    ><span class="brand-mark" aria-hidden="true">∿</span>SedePulso<span
+      class="brand-dot"
+      aria-hidden="true"
+      >.</span
+    ></a
+  >
+  <a class="text-link" routerLink="/app/piloto/revisiones"
+    >Revisiones semanales <span aria-hidden="true">↗</span></a
+  >
+</header>
+<main id="cierre" class="decision-layout" tabindex="-1">
+  <aside class="decision-intro">
+    <p class="eyebrow">Cierre del piloto</p>
+    <h1>La evidencia.<br />Una decisión.<br /><em>El siguiente paso.</em></h1>
+    <p>
+      Revisa las cuatro semanas frente a la línea base. Conserva lo que acordaron, lo que falta por
+      medir y las condiciones para continuar.
+    </p>
+    <div class="intro-facts">
+      <p><strong>4 semanas</strong><span>El periodo original se conserva.</span></p>
+      <p><strong>Una decisión</strong><span>Con motivos y condiciones explícitas.</span></p>
+      <p><strong>Sin cobros</strong><span>Sin tarjeta ni renovación automática.</span></p>
+    </div>
+    <p>
+      Registrar interés o una oferta no crea una suscripción ni acredita una venta. Los campos de
+      oferta empiezan vacíos; captura sólo lo que se haya presentado.
+    </p>
+    <a class="text-link" routerLink="/app/piloto"
+      >Ver la inscripción del piloto <span aria-hidden="true">↗</span></a
+    >
+  </aside>
+  <section class="decision-panel" aria-label="Cierre y decisión privada" [attr.aria-busy]="busy()">
+    @if (error()) {
+      <div class="message error" role="alert" tabindex="-1">
+        <p>{{ error() }}</p>
+        @if (issues().length) {
+          <ul>
+            @for (issue of issues(); track $index) {
+              <li>{{ issue }}</li>
+            }
+          </ul>
+        }
+        @if (conflict()) {
+          <button type="button" class="text-link" [disabled]="busy()" (click)="reload()">
+            Recargar la versión guardada</button
+          ><small>Descarta los cambios locales sin guardar.</small>
+        }
+      </div>
+    }
+    @if (notice()) {
+      <p class="message success" role="status">{{ notice() }}</p>
+    }
+    @if (busy()) {
+      <p class="muted" role="status">Consultando y guardando el cierre…</p>
+    }
+    @if (context(); as current) {
+      <div class="site-heading">
+        <div>
+          <p class="eyebrow">CIERRE DEL PILOTO</p>
+          <h2>{{ current.site.name }}</h2>
+          <small>{{ current.site.timeZone }}</small>
+        </div>
+        @if (eligibleSites().length > 1) {
+          <div class="field">
+            <label for="decision-site">Elegir sede</label
+            ><select
+              id="decision-site"
+              [value]="current.site.id"
+              [disabled]="busy()"
+              (change)="selectSite($event)"
+            >
+              @for (site of eligibleSites(); track site.id) {
+                <option [value]="site.id">{{ site.name }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+      @if (current.enrollment?.classification === 'technical' || auth.isDemo()) {
+        <p class="help-note">
+          <strong>Evaluación técnica.</strong> Este recorrido no representa semanas, decisiones o
+          aceptación de una operación real.
+        </p>
+      }
+      @if (current.enrollment?.status !== 'enrolled') {
+        <h2>Primero inscribe tu piloto</h2>
+        <p>
+          Define alcance, objetivos y línea base para abrir las cuatro semanas de seguimiento y su
+          cierre.
+        </p>
+        <a class="button primary" routerLink="/app/piloto">Ir a la inscripción</a>
+      } @else {
+        @if (current.period; as period) {
+          <div class="period-heading">
+            <div>
+              <h2>Un balance con lo observado</h2>
+              <p>
+                {{ localDate(period.startDate) }} —
+                {{ localDate(lastDay(period.endDateExclusive)) }}
+              </p>
+              <small
+                >{{ period.timeZone }} · {{ confirmedReviews() }} de 4 revisiones confirmadas</small
+              >
+            </div>
+            <button type="button" class="text-link" [disabled]="busy()" (click)="reload()">
+              Recargar datos guardados
+            </button>
+          </div>
+          @if (current.status !== 'closed') {
+            <p class="help-note">
+              Puedes preparar un borrador. La confirmación se habilita desde el
+              {{ localDate(period.endDateExclusive) }}, al terminar la cuarta semana en
+              {{ period.timeZone }}.
+            </p>
+          }
+          <p class="muted">
+            Revisiones declaradas por la coordinación. Lo no medido permanece como «Sin medir». Las
+            diferencias no prueban ahorro causado por el producto.
+          </p>
+          @if (reviews(); as evidence) {
+            <div class="week-grid" aria-label="Balance de las cuatro semanas">
+              @for (week of evidence.weeks; track week.week) {
+                <article class="week-card">
+                  <div class="week-heading">
+                    <h3>Semana {{ week.week }}</h3>
+                    <span class="badge" [class.complete]="week.review?.status === 'confirmed'">{{
+                      weekLabel(week)
+                    }}</span>
+                  </div>
+                  <small
+                    >{{ localDate(week.period.startDate) }} —
+                    {{ localDate(lastDay(week.period.endDateExclusive)) }}</small
+                  >
+                  @if (week.review?.status === 'confirmed' && week.comparison; as comparison) {
+                    <dl class="measurements">
+                      <div>
+                        <dt>Mediana de consulta</dt>
+                        <dd>{{ value(comparison.history.reviewMedianSeconds, ' s') }}</dd>
+                      </div>
+                      <div>
+                        <dt>Referencia de la línea base</dt>
+                        <dd>{{ value(comparison.history.baselineMedianSeconds, ' s') }}</dd>
+                      </div>
+                      <div>
+                        <dt>Consultas resueltas</dt>
+                        <dd>{{ lookupCount(week) }}</dd>
+                      </div>
+                      <div>
+                        <dt>Esfuerzo total declarado</dt>
+                        <dd>{{ value(comparison.effortMinutes.total.review, ' min') }}</dd>
+                      </div>
+                      <div>
+                        <dt>Notas útiles / evaluadas</dt>
+                        <dd>
+                          {{ value(comparison.noteUsefulness.useful) }} /
+                          {{ value(comparison.noteUsefulness.reviewed) }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Tasa de notas útiles</dt>
+                        <dd>{{ rate(comparison.noteUsefulness.rate) }}</dd>
+                      </div>
+                    </dl>
+                    @if (comparison.comparable) {
+                      <p class="comparison">
+                        Variación de consulta: {{ value(comparison.history.deltaSeconds, ' s') }}.
+                        Variación de esfuerzo:
+                        {{ value(comparison.effortMinutes.total.delta, ' min') }}.
+                      </p>
+                    } @else {
+                      <p class="muted">
+                        Sin comparación de diferencias:
+                        {{
+                          comparison.reason === 'different-protocol'
+                            ? 'cambió el método o alcance.'
+                            : 'no se declaró el mismo método y alcance.'
+                        }}
+                      </p>
+                    }
+                    <details>
+                      <summary>Hallazgos y siguiente acción</summary>
+                      <p>{{ week.review!.summary }}</p>
+                      <p>{{ week.review!.nextAction }}</p>
+                    </details>
+                  } @else {
+                    <p class="muted">
+                      Sin evidencia semanal confirmada. Un borrador no forma parte del balance
+                      final.
+                    </p>
+                  }
+                </article>
+              }
+            </div>
+          }
+          @if (confirmedReviews() < 4) {
+            <p class="help-note">
+              Hay revisiones pendientes. Puedes registrar una decisión con evidencia incompleta,
+              pero el uso suficiente y la conclusión comercial siguen pendientes.
+            </p>
+          }
+          @if (confirmed()) {
+            <p class="help-note">
+              <strong>Cierre confirmado.</strong> Su contenido queda conservado.
+              @if (current.decision?.confirmedAt; as capturedAt) {
+                Capturado el
+                <time [attr.datetime]="capturedAt">{{
+                  capturedTime(capturedAt, period.timeZone)
+                }}</time>.
+              }
+            </p>
+          }
+          <form (submit)="$event.preventDefault(); saveDraft()" novalidate>
+            <fieldset class="decision-fields">
+              <legend>La decisión y sus condiciones</legend>
+              <div class="field">
+                <label for="decision-outcome">¿Qué sigue para esta evaluación?</label
+                ><select id="decision-outcome" [formField]="decisionForm.outcome">
+                  <option value="">Sin decisión todavía</option>
+                  @for (option of outcomeOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <label for="decision-rationale">Motivos y evidencia disponible</label
+                ><textarea
+                  id="decision-rationale"
+                  rows="4"
+                  [formField]="decisionForm.rationale"
+                  aria-describedby="decision-privacy"
+                ></textarea>
+              </div>
+              <div class="field">
+                <label for="decision-next">Siguiente paso</label
+                ><textarea
+                  id="decision-next"
+                  rows="3"
+                  [formField]="decisionForm.nextAction"
+                ></textarea>
+              </div>
+              <div class="field">
+                <label for="decision-conditions">Condiciones acordadas o pendientes</label
+                ><textarea
+                  id="decision-conditions"
+                  rows="3"
+                  [formField]="decisionForm.conditions"
+                ></textarea
+                ><small
+                  >Si se propone ampliar la evaluación, describe alcance y duración. Si no hay
+                  condiciones adicionales, indícalo expresamente.</small
+                >
+              </div>
+              <p id="decision-privacy" class="muted">
+                Hasta 1000 caracteres por campo. Usa roles y referencias de la operación, sin
+                nombres, correos ni contenido privado del historial.
+              </p>
+            </fieldset>
+            <fieldset class="offer-fields">
+              <legend>Oferta presentada, si existe</legend>
+              <label class="check"
+                ><input type="checkbox" [formField]="decisionForm.offerIncluded" /><span
+                  >Se presentó una oferta concreta para evaluar continuidad.</span
+                ></label
+              >
+              @if (model().offerIncluded) {
+                <p class="muted">
+                  Documenta sólo el alcance disponible y la oferta presentada. Esto no contrata un
+                  plan ni inicia cobros.
+                </p>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="offer-version">Versión de la oferta</label
+                    ><input id="offer-version" [formField]="decisionForm.offerVersion" />
+                  </div>
+                  <div class="field">
+                    <label for="offer-unit">Unidad propuesta</label
+                    ><input id="offer-unit" [formField]="decisionForm.unit" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="offer-scope">Alcance disponible presentado</label
+                  ><textarea
+                    id="offer-scope"
+                    rows="3"
+                    [formField]="decisionForm.availableScope"
+                  ></textarea>
+                </div>
+                <div class="field-grid triple">
+                  <div class="field">
+                    <label for="offer-amount">Importe de la oferta</label
+                    ><input
+                      id="offer-amount"
+                      inputmode="decimal"
+                      [formField]="decisionForm.amount"
+                      aria-describedby="offer-amount-help"
+                    /><small id="offer-amount-help"
+                      >Punto decimal, hasta dos decimales. Cero sólo si se ofreció
+                      expresamente.</small
+                    >
+                  </div>
+                  <div class="field">
+                    <label for="offer-currency">Moneda</label
+                    ><select id="offer-currency" [formField]="decisionForm.currency">
+                      <option value="">Sin indicar</option>
+                      <option value="MXN">MXN</option>
+                      <option value="USD">USD</option>
+                      <option value="EUR">EUR</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="offer-cadence">Periodicidad</label
+                    ><select id="offer-cadence" [formField]="decisionForm.cadence">
+                      <option value="">Sin indicar</option>
+                      <option value="monthly">Mensual</option>
+                      <option value="annual">Anual</option>
+                      <option value="one-time">Única</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="offer-terms">Condiciones de la oferta</label
+                  ><textarea id="offer-terms" rows="3" [formField]="decisionForm.terms"></textarea>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="offer-role">Rol de quien decide</label
+                    ><input id="offer-role" [formField]="decisionForm.decisionMakerRole" /><small
+                      >Indica el rol; evita nombres o datos personales.</small
+                    >
+                  </div>
+                  <div class="field">
+                    <label for="offer-response">Respuesta declarada</label
+                    ><select id="offer-response" [formField]="decisionForm.response">
+                      <option value="">Sin indicar</option>
+                      <option value="pending">Pendiente</option>
+                      <option value="interested">Disposición declarada a continuar</option>
+                      <option value="declined">Rechazo</option>
+                      <option value="changes-requested">Requiere cambios</option>
+                    </select>
+                  </div>
+                </div>
+              } @else {
+                <p class="muted">
+                  Sin oferta registrada. La disposición ante un precio concreto sigue sin
+                  comprobarse.
+                </p>
+              }
+            </fieldset>
+            <p class="help-note">
+              Continuar, priorizar una capacidad o ampliar la evaluación sólo registra lo acordado.
+              No cambia las fechas originales, crea derechos de acceso, contrata un plan, activa
+              cobros ni borra la evidencia.
+            </p>
+            @if (!confirmed()) {
+              <label class="check attestation"
+                ><input type="checkbox" [formField]="attestationForm.attested" /><span
+                  >Revisé la evidencia disponible, reconozco sus faltantes y tengo autoridad para
+                  registrar esta decisión y sus condiciones.</span
+                ></label
+              >
+              <div class="actions">
+                <button type="submit" class="button secondary" [disabled]="!canEdit()">
+                  Guardar borrador</button
+                ><button
+                  type="button"
+                  class="button primary"
+                  [disabled]="!canEdit() || current.status !== 'closed'"
+                  (click)="confirm()"
+                >
+                  Confirmar cierre
+                </button>
+              </div>
+              <small
+                >Guardar permite retomar el borrador. Confirmar conserva el primer cierre y sus
+                condiciones, sin cobros.</small
+              >
+            }
+          </form>
+        }
+      }
+    } @else if (!busy()) {
+      @if (!eligibleSites().length && !error()) {
+        <h2>Requiere coordinación de una sede</h2>
+        <p>El cierre está disponible para quienes coordinan el piloto.</p>
+        <a class="button primary" routerLink="/app">Volver a la operación</a>
+      } @else {
+        <button type="button" class="button secondary" (click)="initialize()">
+          Volver a consultar
+        </button>
+      }
+    }
+  </section>
+</main>

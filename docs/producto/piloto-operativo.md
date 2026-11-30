@@ -87,6 +87,10 @@ Si se presenta una oferta, registrar versión, alcance disponible, unidad, preci
 
 ## Cerrar o continuar
 
+TASK-023 prepara esta captura desde `/app/piloto/cierre`: permite guardar un borrador privado de decisión y condiciones, revisar las cuatro ventanas y las comparaciones declaradas disponibles y registrar una oferta opcional. Sólo coordinación de la sede puede consultar o escribir. Confirmar requiere que termine la cuarta semana local y una declaración explícita; el resultado confirmado se conserva. Véase el [contrato de cierre](../contracts/pilot-decision.md) y el estado de publicación del plan.
+
+La oferta empieza ausente; no se suponen precio, moneda o respuesta. Disposición declarada no es una venta. La pantalla conserva las revisiones faltantes y no trata borradores como evidencia confirmada. Una decisión de continuar o ampliar únicamente registra condiciones propuestas: no cambia la inscripción, sus fechas, los permisos ni el acceso gratuito, y no activa Stripe. Los textos y condiciones permanecen fuera del exportador y de los reportes del observador.
+
 Decidir **continuar Piloto, construir una capacidad, ampliar la evaluación o detenerla** según objetivos previos, volumen observado, mejora, calidad de evidencia, esfuerzo y respuesta ante una oferta explícita. Sin uso suficiente u oferta presentada, la conclusión comercial queda pendiente. Acordar alcance y duración de cualquier extensión.
 
 Proponer salida a una oferta comercial sólo con objetivos y volumen mínimo alcanzados, recorrido completo persistente, bloqueos resueltos y aceptación explícita de alcance y precio registrada. Preparar esta guía no acredita esos resultados.
