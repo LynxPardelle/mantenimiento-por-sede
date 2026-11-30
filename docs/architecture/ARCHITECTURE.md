@@ -12,6 +12,8 @@ TASK-021 amplía el mismo servicio con cuatro revisiones por sede, mediante clav
 
 ## Componentes y propiedad
 
+TASK-023 amplía Pilot con el [cierre y decisión privados](../contracts/pilot-decision.md). Usa una fila `PILOT#DECISION` en la partición autorizada de sede, lectura consistente y escrituras condicionales por revisión/estado. Reutiliza los permisos GetItem/PutItem existentes; no modifica la inscripción ni el índice del exportador. Sus tres rutas JWT exigen coordinación por Access. Angular muestra el balance declarado de revisiones y captura decisión/oferta desde una ruta privada en cliente; SSR, exportador y observador no reciben esas condiciones comerciales. La confirmación usa el fin exclusivo de los 28 días locales del servidor y conserva el primer acuerdo.
+
 | Componente | Responsabilidad | Datos y acceso |
 | --- | --- | --- |
 | Angular 22 y NgRx SignalStore | Operación en español, formularios, carga, errores y reintentos. | Estado de interfaz en navegador; datos durables en API. |

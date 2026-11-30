@@ -5,6 +5,7 @@ import { digest, fail, siteKey } from './common.mjs';
 import { exportedPilotRow } from './pilot-model.mjs';
 import { createReviewRepository } from './pilot-review-repository.mjs';
 import { exportedReview } from './pilot-review-metrics.mjs';
+import { createDecisionRepository } from './pilot-decision-repository.mjs';
 
 const registryPartition = 'PILOT#REGISTRY';
 const replayedDraft = (record, expectedRevision, fingerprint) => record?.status === 'draft' && record.revision === expectedRevision + 1 && record.lastExpectedRevision === expectedRevision && record.lastFingerprint === fingerprint;
@@ -18,6 +19,7 @@ export function createPilotRepository({ client, tableName = process.env.PILOT_TA
   return {
     get,
     ...createReviewRepository({client,tableName}),
+    ...createDecisionRepository({client,tableName}),
     async saveDraft({ scope, actor, expectedRevision, data, now }) {
       const current = await get(scope);
       if (current?.status === 'enrolled') fail(409, 'pilot_already_enrolled');
