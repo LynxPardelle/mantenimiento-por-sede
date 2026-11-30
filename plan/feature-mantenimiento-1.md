@@ -1,7 +1,7 @@
 ---
 goal: 'SedePulso: registrar y completar una inspección por sede con microservicios AWS y Angular SSR en Lambda'
 date_created: 2026-11-17
-date_updated: 2026-11-21
+date_updated: 2026-11-30
 status: 'In Progress'
 tags: ['feature', 'angular', 'aws-sam', 'microservices', 'ssr']
 ---
@@ -207,3 +207,13 @@ La promoción PR #41 → #42 → #43 verificó development `cf61cb7bf0116554c652
 La ejecución programada real solicitada queda acreditada por `44818232242`; su código de cálculo/persistencia coincide con el publicado. El respaldo nuevo seguía sin run visible a las `22:13:34 UTC` y se conserva `not-yet-observed`, sin atribuirle la primera recuperación ni declarar resuelta la puntualidad interna de GitHub. El [cierre de programación](../docs/releases/2026-11-20-observador-programado.md) y sus [recibos saneados](../docs/releases/2026-11-20-observador-programado-evidence.json) conservan ambas situaciones. TASK-006 continúa pendiente de operación real y observación comercial; Stripe sigue deshabilitado.
 
 Seguimiento del 21 de noviembre: el respaldo `44858427495` y el principal `44944669245` terminaron con `event=schedule`, expresiones explícitas `57 21 * * *` y `17 13 * * *`, y SHA publicado `0755774a7ce91030a993920886fec1b24ff47b02`. Se leyeron sus reportes privados con coincidencia de SHA/run/intento, AES256, versionado, cinco stacks completos, once alarmas OK y guardas de facturación deshabilitada. La salud actual volvió a comprobar los cinco stacks, once alarmas y HTTPS/configuración de los tres ambientes; el informe más reciente estaba dentro de 26 horas. El [nuevo cierre](../docs/releases/2026-11-21-observador-programado.md) y sus [recibos técnicos](../docs/releases/2026-11-21-observador-programado-evidence.json) cierran el pendiente de observar el respaldo sin reescribir evidencia previa. Ambas ejecuciones fueron tardías respecto al corte previo: se acredita entrega, no puntualidad ni reparación de una causa interna de GitHub. Esta comprobación no acredita avance comercial del piloto y mantiene Stripe deshabilitado.
+
+## TASK-023: cierre privado y decisión del piloto
+
+Ampliación del recorrido de TASK-006 conforme a la guía de semana cuatro. El contrato docs/contracts/pilot-decision.md define el balance declarado, borrador privado, decisión y condiciones, con oferta opcional y respuesta del rol decisor. No introduce precios, respuestas, mediciones o participantes predeterminados.
+
+Pilot conserva una fila de decisión por organización/sede, con revisión optimista, reintentos e inmutabilidad al confirmar. El servidor deriva sus 28 días locales y sólo permite confirmación después del fin exclusivo de la cuarta semana. Continúa el aislamiento coordinador/sede, sin ampliar IAM. Oferta, textos y actores no se incorporan al exportador ni al observador.
+
+Angular muestra las cuatro ventanas y las comparaciones confirmadas disponibles, señalando revisiones y mediciones faltantes. Decidir continuar o ampliar registra una propuesta y no cambia la inscripción, fechas, permisos, planes, cobros o acceso. Stripe sigue deshabilitado. Los smokes amplían únicamente el fixture técnico marcado y su limpieza condicional de siete claves; no acreditan cuatro semanas de una operación real.
+
+Estado de entrega: implementación y verificación local aprobadas (101 pruebas backend, 62 CI/métricas y 91 Angular; build SSR y lint de seis templates sin errores). Recorrido local de escritorio/móvil, borrador, recarga, confirmación, sede y teclado verificados con datos sintéticos. La publicación por development → testing → main queda pendiente de completar y registrar por ambiente. TASK-006 comercial continúa abierto hasta la inscripción, observación y decisión de una operación real.

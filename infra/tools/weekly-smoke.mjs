@@ -94,6 +94,8 @@ export function matureTechnicalPilot({
   for (let week = 1; week <= 4; week++)
     if (read(tableName, { ...privateKey, sk: { S: `PILOT#WEEK#${week}` } }))
       throw new Error("Refusing previously reviewed technical fixture");
+  if (read(tableName, { ...privateKey, sk: { S: "PILOT#DECISION" } }))
+    throw new Error("Refusing previously decided technical fixture");
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: original.timeZone.S,
     year: "numeric",
