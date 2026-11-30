@@ -1,5 +1,7 @@
 # SedePulso
 
+La ampliación TASK-023 añade el [cierre privado del piloto](docs/contracts/pilot-decision.md): balance de cuatro semanas, decisión y condiciones, con oferta y respuesta declaradas sólo cuando existan. Se conserva lo no medido y la confirmación sólo se permite después del fin local del periodo. Registrar continuidad no renueva fechas, contrata un plan, activa cobros ni demuestra aceptación comercial. Su publicación se registra en el plan por ambiente.
+
 **El mantenimiento de cada sede, al día.**
 
 SedePulso es un producto de ZooBeriah Systems para saber qué equipos toca revisar, quién hizo cada inspección y dónde consultar su historial. Su descriptor comercial es **mantenimiento preventivo para operaciones con varias sedes**.

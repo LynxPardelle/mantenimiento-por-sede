@@ -1,0 +1,273 @@
+:host {
+  display: block;
+}
+.decision-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 23rem) minmax(0, 49rem);
+  gap: clamp(2rem, 5vw, 5rem);
+  max-width: 86rem;
+  margin: auto;
+  padding: 3.5rem clamp(1.25rem, 4vw, 4rem) 5rem;
+}
+.decision-intro h1 {
+  font-size: clamp(2.6rem, 4.2vw, 4rem);
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  font-weight: 500;
+  margin: 1.3rem 0;
+}
+.decision-intro em {
+  font-family: Georgia, serif;
+  color: var(--green);
+}
+.decision-intro > p:not(.eyebrow),
+.decision-panel p {
+  font-size: 0.88rem;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.intro-facts {
+  border-block: 1px solid var(--line);
+  margin: 2rem 0;
+}
+.intro-facts p {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.78rem;
+}
+.intro-facts strong {
+  min-width: 6rem;
+  color: var(--green);
+}
+.decision-panel {
+  min-width: 0;
+  border-top: 2px solid var(--green);
+  padding-top: 1.4rem;
+}
+.site-heading,
+.period-heading,
+.week-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.site-heading h2,
+.period-heading h2 {
+  margin: 0.4rem 0;
+}
+.site-heading .field {
+  max-width: 13rem;
+  margin: 0;
+}
+.period-heading {
+  margin: 1.5rem 0;
+}
+.period-heading > .text-link {
+  align-self: start;
+}
+.week-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.week-card {
+  border: 1px solid var(--line);
+  padding: 1rem;
+  min-width: 0;
+}
+.week-card h3 {
+  font-size: 0.92rem;
+  margin: 0;
+}
+.week-heading {
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.badge {
+  font-size: 0.64rem;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.4rem;
+}
+.badge.complete {
+  color: var(--green);
+  background: var(--green-soft);
+  border-color: var(--green-soft);
+}
+.measurements {
+  margin: 1rem 0;
+  font-size: 0.75rem;
+}
+.measurements > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+.measurements dt {
+  color: var(--muted);
+}
+.measurements dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.comparison {
+  border-left: 2px solid var(--green);
+  padding-left: 0.65rem;
+}
+.week-card p {
+  font-size: 0.76rem;
+}
+.week-card summary {
+  font-size: 0.75rem;
+  color: var(--green);
+  cursor: pointer;
+}
+.field {
+  margin: 1.2rem 0;
+}
+.field label,
+legend {
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.field input,
+.field textarea,
+.field select {
+  font-size: 0.9rem;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.field-grid.triple {
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+}
+.field-grid .field {
+  margin: 0.8rem 0;
+}
+small,
+.muted {
+  display: block;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.65;
+  margin-top: 0.4rem;
+}
+.help-note {
+  padding: 1rem;
+  border-left: 2px solid var(--green);
+  background: var(--green-soft);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 1.4rem 0 0.5rem;
+  margin-top: 2rem;
+}
+legend {
+  padding: 0 0.5rem 0 0;
+}
+.check {
+  display: flex;
+  align-items: start;
+  gap: 0.7rem;
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+.check input {
+  width: 1rem;
+  min-height: 1rem;
+  margin-top: 0.3rem;
+  flex-shrink: 0;
+  accent-color: var(--green);
+}
+.attestation {
+  margin: 1.5rem 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin: 1.5rem 0;
+}
+.message {
+  padding: 1rem;
+  font-size: 0.85rem;
+}
+.message p {
+  margin: 0;
+}
+.message.error {
+  border: 1px solid #cbb2a7;
+  background: #f4e8e0;
+}
+.message.success {
+  border: 1px solid var(--line);
+  background: var(--green-soft);
+  color: var(--green);
+}
+.message ul {
+  font-size: 0.78rem;
+  padding-left: 1.1rem;
+}
+.decision-panel p,
+.decision-panel dd,
+.decision-panel summary {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .decision-layout {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .decision-intro {
+    max-width: 42rem;
+  }
+  .decision-intro h1 {
+    font-size: 3rem;
+  }
+  .intro-facts {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .decision-layout {
+    padding-top: 2rem;
+  }
+  .week-grid,
+  .field-grid,
+  .field-grid.triple {
+    grid-template-columns: 1fr;
+  }
+  .site-heading,
+  .period-heading {
+    flex-direction: column;
+  }
+  .site-heading .field {
+    max-width: none;
+  }
+  .decision-intro h1 {
+    font-size: 2.6rem;
+  }
+  .actions {
+    flex-direction: column;
+  }
+  .actions .button {
+    width: 100%;
+  }
+  .site-header > .text-link {
+    font-size: 0.7rem;
+  }
+}

@@ -1,13 +1,40 @@
 import { digest, fail, siteKey } from './common.mjs';
 import { exportedPilotRow } from './pilot-model.mjs';
 import { exportedReview } from './pilot-review-metrics.mjs';
+import { checkDecisionScope, decisionDraft, replayDecisionDraft, replayDecisionConfirmation } from './pilot-decision-model.mjs';
 
 // Local demonstration only. Production handlers explicitly construct the DynamoDB repository.
 export function createMemoryPilotRepository() {
   const records = new Map();
   const registry = new Map();
   const reviews = new Map();
+  const decisions = new Map();
   return {
+    async getDecision(scope) {
+      return structuredClone(decisions.get(siteKey(scope)));
+    },
+    async saveDecisionDraft(args) {
+      const {scope,enrollment,period,data,expectedRevision}=args;
+      const key=siteKey(scope),current=decisions.get(key);
+      checkDecisionScope(current,enrollment,period);
+      if(current?.status==='confirmed')fail(409,'pilot_decision_already_confirmed');
+      const fingerprint=digest({data,period,code:enrollment.code});
+      if((current?.revision??0)!==expectedRevision){
+        if(replayDecisionDraft(current,expectedRevision,fingerprint))return structuredClone(current);
+        fail(409,'pilot_decision_revision_conflict');
+      }
+      const record=decisionDraft({...args,current,fingerprint});
+      decisions.set(key,structuredClone(record));
+      return structuredClone(record);
+    },
+    async confirmDecision({scope,enrollment,period,expectedRevision,record}) {
+      const key=siteKey(scope),current=decisions.get(key);
+      checkDecisionScope(current,enrollment,period);
+      if(replayDecisionConfirmation(current,expectedRevision))return structuredClone(current);
+      if(!current||current.status!=='draft'||current.revision!==expectedRevision)fail(409,'pilot_decision_revision_conflict');
+      decisions.set(key,structuredClone(record));
+      return structuredClone(record);
+    },
     async getReview(scope, week) {
       return structuredClone(reviews.get(`${siteKey(scope)}|${week}`));
     },

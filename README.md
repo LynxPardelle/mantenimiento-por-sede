@@ -6,6 +6,8 @@ La primera versión cubre inventario, inspecciones manuales y evidencia textual.
 
 ## Arquitectura en la nube
 
+La captura del piloto incluye inscripción y línea base, revisiones semanales y el [cierre privado con decisión y condiciones](docs/contracts/pilot-decision.md), TASK-023. El balance conserva faltantes; confirmar el cierre exige el fin local de las cuatro semanas y no renueva el piloto ni activa cobros. El [plan](plan/feature-mantenimiento-1.md) registra la verificación y publicación de cada ampliación.
+
 Angular 22 y NgRx SignalStore forman la interfaz. Angular SSR se sirve desde una Lambda Node.js 24 ARM64 detrás de CloudFront; los estáticos se sirven desde S3 privado. CloudFront usa Origin Access Control para ambos orígenes y dirige `/api/*` a API Gateway HTTP API. La Lambda SSR no tiene permisos DynamoDB.
 
 El backend se divide en microservicios con Lambdas, roles, tablas y stacks propios: plataforma y Access, Assets, Inspections y Piloto, además del stack frontend. Los servicios resuelven pertenencia y rol invocando Access por IAM; Inspections valida el equipo invocando Assets. Piloto conserva alcance, objetivos y línea base, y exporta sólo agregados al observador mediante una Lambda separada de lectura. No comparten acceso directo a sus tablas. Cognito proporciona inicio de sesión con authorization code y PKCE, cliente público sin secreto y registro con correo verificado.
