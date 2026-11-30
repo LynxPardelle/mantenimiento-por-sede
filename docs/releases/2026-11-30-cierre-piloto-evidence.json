@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "product": "SedePulso",
+  "task": "TASK-023",
+  "enables": "TASK-006",
+  "kind": "private-pilot-decision-release",
+  "verifiedAt": "2026-11-30T20:54:15.257Z",
+  "implementationCommit": "a3412966deb3b3fd27d279783c6193e915223f27",
+  "promotionPullRequests": [
+    50,
+    51,
+    52
+  ],
+  "localTests": {
+    "backend": 101,
+    "ciAndPilot": 62,
+    "angular": 91,
+    "total": 254
+  },
+  "ssrBuildPassed": true,
+  "templatesLinted": 6,
+  "browserQa": {
+    "data": "synthetic-local-memory",
+    "desktop": true,
+    "mobileWidth": 390,
+    "horizontalOverflow": false,
+    "draftReload": true,
+    "missingOfferRejected": true,
+    "explicitZeroPreserved": true,
+    "confirmationReload": true,
+    "siteIsolation": true,
+    "skipLinkPreservesPathAndFocus": true,
+    "consoleErrors": 0,
+    "consoleWarnings": 0
+  },
+  "environments": [
+    {
+      "environment": "development",
+      "branch": "development",
+      "sourceCommit": "6ac55f36e84c6a5dea42ee571fbc8c1bbcc94b53",
+      "run": 46505713781,
+      "attempt": 1,
+      "event": "push",
+      "url": "https://github.com/LynxPardelle/mantenimiento-por-sede/actions/runs/46505713781",
+      "runStartedAt": "2026-11-30T20:24:11Z",
+      "completedAt": "2026-11-30T20:32:10Z",
+      "artifactId": 15420348021,
+      "release": "f92c425233a7dc5a",
+      "manifestClean": true,
+      "domainChecks": 82,
+      "signupChecks": 5,
+      "technicalIdentitiesDeleted": 3,
+      "signupFixtureDeleted": true,
+      "privateReceipt": {
+        "checkedAt": "2026-11-30T20:31:49.989Z",
+        "runId": "46505713781-1",
+        "reportSha256": "e65437b971e343a835cc392f0727d20c4a3625d62ff144a186e3d5ef9b8b9c1e",
+        "matched": true,
+        "encrypted": true,
+        "versioned": true
+      },
+      "live": {
+        "checkedAt": "2026-11-30T20:32:51.135Z",
+        "url": "https://sedepulso-development.lynxpardelle.com",
+        "stackCount": 5,
+        "alarmCount": 11,
+        "alarmStates": {
+          "OK": 11,
+          "ALARM": 0,
+          "INSUFFICIENT_DATA": 0
+        },
+        "https": 200,
+        "health": "ok",
+        "signupEnabled": true,
+        "billingEnabled": false,
+        "manifestMatched": true
+      }
+    },
+    {
+      "environment": "testing",
+      "branch": "testing",
+      "sourceCommit": "cecfaf2de63e9f6607f5a0c555c4ad620280fe61",
+      "run": 46507571417,
+      "attempt": 1,
+      "event": "push",
+      "url": "https://github.com/LynxPardelle/mantenimiento-por-sede/actions/runs/46507571417",
+      "runStartedAt": "2026-11-30T20:34:32Z",
+      "completedAt": "2026-11-30T20:42:16Z",
+      "artifactId": 15422860003,
+      "release": "f92c425233a7dc5a",
+      "manifestClean": true,
+      "domainChecks": 82,
+      "signupChecks": 5,
+      "technicalIdentitiesDeleted": 3,
+      "signupFixtureDeleted": true,
+      "privateReceipt": {
+        "checkedAt": "2026-11-30T20:41:57.565Z",
+        "runId": "46507571417-1",
+        "reportSha256": "c567743a54fa4d6b88ea45fb0228157fe47a254d457129cc9e6a1335cc7fb47b",
+        "matched": true,
+        "encrypted": true,
+        "versioned": true
+      },
+      "live": {
+        "checkedAt": "2026-11-30T20:42:47.371Z",
+        "url": "https://sedepulso-testing.lynxpardelle.com",
+        "stackCount": 5,
+        "alarmCount": 11,
+        "alarmStates": {
+          "OK": 11,
+          "ALARM": 0,
+          "INSUFFICIENT_DATA": 0
+        },
+        "https": 200,
+        "health": "ok",
+        "signupEnabled": true,
+        "billingEnabled": false,
+        "manifestMatched": true
+      }
+    },
+    {
+      "environment": "production",
+      "branch": "main",
+      "sourceCommit": "7a4ab511eff591f0efeab3e9100c5343bf887087",
+      "run": 46509310957,
+      "attempt": 1,
+      "event": "push",
+      "url": "https://github.com/LynxPardelle/mantenimiento-por-sede/actions/runs/46509310957",
+      "runStartedAt": "2026-11-30T20:44:24Z",
+      "completedAt": "2026-11-30T20:52:35Z",
+      "artifactId": 15423446212,
+      "release": "f92c425233a7dc5a",
+      "manifestClean": true,
+      "domainChecks": 82,
+      "signupChecks": 5,
+      "technicalIdentitiesDeleted": 3,
+      "signupFixtureDeleted": true,
+      "privateReceipt": {
+        "checkedAt": "2026-11-30T20:52:17.220Z",
+        "runId": "46509310957-1",
+        "reportSha256": "b6a67dc6967e64c932e5982195fa1e18e64b0eaf4666bead391a44ed2e2e5a75",
+        "matched": true,
+        "encrypted": true,
+        "versioned": true
+      },
+      "live": {
+        "checkedAt": "2026-11-30T20:53:17.821Z",
+        "url": "https://sedepulso.lynxpardelle.com",
+        "stackCount": 5,
+        "alarmCount": 11,
+        "alarmStates": {
+          "OK": 11,
+          "ALARM": 0,
+          "INSUFFICIENT_DATA": 0
+        },
+        "https": 200,
+        "health": "ok",
+        "signupEnabled": true,
+        "billingEnabled": false,
+        "manifestMatched": true
+      }
+    }
+  ],
+  "billingEnabled": false,
+  "privacy": {
+    "privateReportsPublished": false,
+    "cohortDataPublished": false,
+    "businessMetricsPublished": false,
+    "decisionAndOfferDataPublished": false
+  },
+  "limitations": [
+    "Technical fixtures do not establish a real participant or elapsed pilot weeks.",
+    "Capturing an offer or declared interest does not establish a paid sale.",
+    "A decision does not renew dates, modify access or subscriptions, enable billing or replace immutable operational snapshots.",
+    "Commercial acceptance and observed results remain part of TASK-006."
+  ]
+}
