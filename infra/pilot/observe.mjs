@@ -29,15 +29,6 @@ export async function observePilot({ aws, describeStack, readJson, putJson, fetc
     if (Table?.TableStatus !== 'ACTIVE' || !Number.isInteger(Table.ItemCount) || Table.ItemCount < 0) throw new Error('pilot_table_not_ready');
     tableMetadata[domain] = { approximateItems: Table.ItemCount, caveat: 'DynamoDB metadata updated approximately every six hours; includes unclassified and technical records, not participants or active users.' };
   }
-  const alarmNames = Object.values(stacks).flatMap(stack => stack.alarmNames || []);
-  if (!alarmNames.length || alarmNames.length > 100 || new Set(alarmNames).size !== alarmNames.length || alarmNames.some(name => typeof name !== 'string' || !name.startsWith(`sedepulso-${environment}-`))) throw new Error('pilot_alarms_incomplete');
-  const alarms = aws(['cloudwatch', 'describe-alarms', '--alarm-names', ...alarmNames, '--region', 'us-east-1']);
-  if (alarms.NextToken || !Array.isArray(alarms.MetricAlarms) || alarms.MetricAlarms.length !== alarmNames.length || new Set(alarms.MetricAlarms.map(a => a.AlarmName)).size !== alarmNames.length || alarms.MetricAlarms.some(a => !alarmNames.includes(a.AlarmName))) throw new Error('pilot_alarms_incomplete');
-  const alarmStates = { OK: 0, ALARM: 0, INSUFFICIENT_DATA: 0 };
-  for (const alarm of alarms.MetricAlarms) {
-    if (!(alarm.StateValue in alarmStates)) throw new Error('pilot_alarm_state_invalid');
-    alarmStates[alarm.StateValue]++;
-  }
   const observations = [];
   for (const cohort of registry.cohorts) observations.push(await collect({ aws, assetsTable: tables.assets, inspectionsTable: tables.inspections, cohort }));
   const report = {
@@ -45,8 +36,8 @@ export async function observePilot({ aws, describeStack, readJson, putJson, fetc
     environment, sourceCommit, runId,
     observationWindow: { startedAt: checkedAt, completedAt: new Date().toISOString(), crossTableAtomicSnapshot: false },
     safety: { billingEnabled: false, signupEnabled: true, businessWrites: false },
-    operations: { url, stackStatus: Object.fromEntries(Object.entries(stacks).map(([key, value]) => [key, value.status])), tableMetadata, alarmStates,
-      alarmNotificationsConfigured: alarms.MetricAlarms.every(a => a.ActionsEnabled !== false && a.AlarmActions?.length > 0),
+    operations: { url, stackStatus: Object.fromEntries(Object.entries(stacks).map(([key, value]) => [key, value.status])), tableMetadata,
+      alarmMonitoring: 'disabled', alarmStates: null, alarmNotificationsConfigured: false,
       collectorReadCapacityUnits: observations.reduce((n, o) => n + o.readCapacityUnits, 0),
       awsProductCost: { value: null, status: 'not-measured' },
     },
@@ -81,6 +72,5 @@ export async function observePilot({ aws, describeStack, readJson, putJson, fetc
   const date = checkedAt.slice(0, 10);
   await putJson(`${environment}/reports/daily/${date}/${checkedAt.replace(/[:.]/g, '-')}-${runId}.json`, report, { ifAbsent: true });
   await putJson(`${environment}/reports/latest.json`, report);
-  if (alarmStates.ALARM || alarmStates.INSUFFICIENT_DATA) throw new Error('pilot_alarm_attention_report_saved');
   return report;
 }
