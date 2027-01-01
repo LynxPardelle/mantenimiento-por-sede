@@ -12,7 +12,7 @@ const response = await fetch(front.AppUrl, { signal: AbortSignal.timeout(30000) 
 assert.equal(response.status, 200, 'HTML público');
 const html = await response.text();
 assert.ok(html.includes('SedePulso'));
-assert.ok(html.includes('Crear cuenta'), 'CTA de registro presente en HTML SSR');
+assert.match(html, /<a\b[^>]*\bhref="\/registro"[^>]*>\s*Crear cuenta\s*<\/a>/i, 'El CTA lleva al formulario de registro de SedePulso');
 const script = html.match(/<script[^>]+src="([^"]+\.js)"/);
 assert.ok(script, 'Entrada JavaScript presente');
 const asset = await fetch(new URL(script[1], front.AppUrl), { signal: AbortSignal.timeout(30000) });
@@ -32,12 +32,11 @@ const registration = await fetch(`${front.AppUrl}/registro`, { signal: AbortSign
 assert.equal(registration.status, 200);
 const parameters = new URLSearchParams({ client_id: config.clientId, response_type: 'code', redirect_uri: config.redirectUri, scope: 'openid email profile' });
 const hostedSignup = await fetch(`${config.authDomain}/signup?${parameters}`, { redirect: 'manual', signal: AbortSignal.timeout(15000) });
-assert.equal(hostedSignup.status, 302, 'El registro Hosted UI vuelve a la aplicación');
-assert.equal(hostedSignup.headers.get('location'), `${front.AppUrl}/registro`);
+assert.equal(hostedSignup.status, 200, 'Cognito sirve su propio formulario sin la antigua redirección WAF');
 for (const path of ['/login', '/forgotPassword']) {
   assert.equal((await fetch(`${config.authDomain}${path}?${parameters}`, { signal: AbortSignal.timeout(15000) })).status, 200, `Cognito ${path} sigue disponible`);
 }
-const report = { product: 'SedePulso', environment, url: front.AppUrl, checkedAt: new Date().toISOString(), ssr: 200, staticAsset: 200, registration: 200, hostedSignup: 302, login: 200, passwordRecovery: 200, signupEnabled: true, billingEnabled: false, directLambda: 403, directS3: 403 };
+const report = { product: 'SedePulso', environment, url: front.AppUrl, checkedAt: new Date().toISOString(), ssr: 200, staticAsset: 200, registration: 200, hostedSignup: hostedSignup.status, login: 200, passwordRecovery: 200, signupEnabled: true, billingEnabled: false, directLambda: 403, directS3: 403 };
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', '.artifacts');
 await mkdir(out, { recursive: true });
 await writeFile(join(out, `web-${environment}.json`), JSON.stringify(report, null, 2) + '\n');

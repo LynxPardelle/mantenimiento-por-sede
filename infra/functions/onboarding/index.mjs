@@ -33,13 +33,20 @@ export function workspaceIdentifiers(subject) {
   return { orgId: `org_${id('organization')}`, siteId: `site_${id('site')}` };
 }
 
-export function createPreSignUpHandler() {
+export function createPreSignUpHandler({ registrationHost = process.env.REGISTRATION_HOST } = {}) {
   return async (event) => {
     cognitoEvent(event);
     // IAM administrators retain the existing disposable-account and invitation workflows.
     if (event.triggerSource === 'PreSignUp_AdminCreateUser') return event;
     if (event.triggerSource !== 'PreSignUp_SignUp') reject('source');
-    signupProfile(event.request?.userAttributes);
+    const attributes = event.request?.userAttributes;
+    // The classic hosted form has no fields for the required site profile.
+    // Reject before account creation. Never build this URL from client input.
+    if (typeof registrationHost === 'string' && /^sedepulso(-development|-testing)?\.lynxpardelle\.com$/.test(registrationHost)
+      && typeof attributes?.email === 'string' && !Object.keys(attributes).some(key => key.startsWith('custom:'))) {
+      throw new Error(`Para crear tu cuenta, completa los datos de la sede en https://${registrationHost}/registro`);
+    }
+    signupProfile(attributes);
     // Email possession must be confirmed by Cognito; client metadata cannot bypass it.
     event.response = { ...event.response, autoConfirmUser: false, autoVerifyEmail: false, autoVerifyPhone: false };
     return event;

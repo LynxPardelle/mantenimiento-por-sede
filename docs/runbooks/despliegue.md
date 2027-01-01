@@ -26,45 +26,25 @@ Para la demostración: `node infra/tools/serve-local.mjs` y, en otra terminal, `
 
 ## Desplegar development
 
-El workflow obtiene `COGNITO_WAF_POOL_READY` de las variables del environment de GitHub. El orquestador exige un valor explícito `true` o `false`; no basta con invocar el script sin esa configuración. El bootstrap `node infra/tools/configure-ci.mjs` comprueba los pools existentes y publica ese valor, los roles OIDC/CloudFormation y `SIGNUP_WEB_ACL_ARN` por ambiente.
+Para una instalación nueva, preparar primero los roles OIDC de los ambientes con el bootstrap administrador. Para migrar una cuenta existente, conservar los roles originales hasta retirar las asociaciones y alarmas. Consultar la [secuencia y puerta de verificación del registro](ci-oidc.md#transición-desde-las-reglas-de-registro) antes de promover.
 
-Para una plataforma de development ya creada y cuyo pool exacto fue autorizado por el bootstrap, desde PowerShell en la raíz:
+Desde PowerShell en la raíz del repositorio, tras empaquetar los servicios:
 
 ```powershell
-$env:COGNITO_WAF_POOL_READY = 'true'
 node infra/tools/deploy.mjs --environment development
 ```
 
-Usar `true` únicamente después de que `configure-ci.mjs` haya descubierto y autorizado el ARN real del pool. El comando modifica AWS y despliega plataforma → Pilot → Assets → Inspections → frontend. Conservar región, nombres y outputs de los cinco stacks. El dominio esperado es `https://sedepulso-development.lynxpardelle.com`; comprobar emisión del certificado, DNS y CloudFront antes de informar disponibilidad.
-
-La creación inicial de cada ambiente tiene dos fases:
-
-1. Ejecutar `configure-ci.mjs` desde la sesión administradora autorizada. Si el pool todavía no existe, el bootstrap publica `COGNITO_WAF_POOL_READY=false`. La primera ejecución del workflow crea sólo la plataforma con `SignupWebAclArn` vacío y se detiene deliberadamente con salida no exitosa. No publica los servicios ni el frontend, y no acredita una entrega del ambiente.
-2. Volver a ejecutar `configure-ci.mjs`: descubre el pool creado, comprueba cuenta/región/tags y autoriza su ARN exacto para la asociación WAF. Publica `COGNITO_WAF_POOL_READY=true`. Reejecutar el workflow del mismo ambiente para asociar el ACL y completar servicios, frontend y comprobaciones.
-
-Para crear únicamente esa plataforma inicial en una sesión local de development:
-
-```powershell
-$env:COGNITO_WAF_POOL_READY = 'false'
-node infra/tools/deploy.mjs --environment development --service platform
-node infra/tools/configure-ci.mjs
-$env:COGNITO_WAF_POOL_READY = 'true'
-node infra/tools/deploy.mjs --environment development
-```
-
-La detención tras la primera instrucción de despliegue es intencional: comprobar que la plataforma terminó de crearse y ejecutar después las instrucciones siguientes. La variable local no sustituye la verificación del bootstrap. Si se reemplaza un pool, repetir estas fases para autorizar el nuevo ARN; no ampliar los permisos a todos los pools. El [runbook OIDC](ci-oidc.md) explica el alcance de roles, las variables y el enrutamiento WAF del registro.
+Este comando modifica AWS y despliega plataforma → Pilot → Assets → Inspections → frontend. Conservar región, nombres y outputs de los cinco stacks. El dominio esperado es `https://sedepulso-development.lynxpardelle.com`. Comprobar certificado, DNS, CloudFront, alta desde la aplicación, login y recuperación antes de informar disponibilidad.
 
 Para actualizar un único servicio conservando sus contratos:
 
 ```powershell
-$env:COGNITO_WAF_POOL_READY = 'true'
 node infra/tools/deploy.mjs --environment development --service assets
 ```
 
 Para actualizar sólo la inscripción y el exportador del piloto con sus contratos actuales:
 
 ```powershell
-$env:COGNITO_WAF_POOL_READY = 'true'
 node infra/tools/deploy.mjs --environment development --service pilot
 ```
 

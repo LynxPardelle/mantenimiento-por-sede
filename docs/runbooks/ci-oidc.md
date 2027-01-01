@@ -35,8 +35,6 @@ Cada environment contiene seis variables públicas de configuración, no secreto
 
 - `AWS_DEPLOY_ROLE_ARN`: rol OIDC del ambiente.
 - `CLOUDFORMATION_ROLE_ARN`: rol de servicio que recibe `cloudformation deploy --role-arn`.
-- `SIGNUP_WEB_ACL_ARN`: ACL regional compartido para dirigir el signup de Cognito al registro completo.
-- `COGNITO_WAF_POOL_READY`: `true` sólo cuando el bootstrap comprobó el pool y autorizó su ARN exacto. `false` crea únicamente la plataforma inicial, sin asociar ACL ni publicar servicios/frontend; después requiere repetir el bootstrap y el workflow.
 - `PILOT_OBSERVER_ROLE_ARN`: rol OIDC separado de observación privada del ambiente.
 - `PILOT_REPORT_BUCKET`: bucket privado de registros administrativos e informes; no es un origen web ni un artefacto público de GitHub.
 
@@ -64,15 +62,18 @@ Los dos primeros intentos de testing quedaron en ROLLBACK_COMPLETE antes de crea
 
 ## Registro de Cognito
 
-Un único WebACL regional, `sedepulso-signup-routing`, se comparte entre los tres pools. Tiene tres reglas: método GET, path exacto `/signup` y header Host exacto del dominio Cognito del ambiente. La acción es HTTP302 con `Location` a `/registro` del host del producto correspondiente. El default es Allow: no intercepta `/`, `/login`, `/oauth2/token`, recuperación de contraseña ni los POST.
+El nuevo despliegue conserva Cognito y el formulario de SedePulso en `/registro`. Mantener habilitado el autorregistro y la verificación de correo. La ruta secundaria `/signup` de Cognito muestra su formulario de proveedor. Un intento de alta sin datos de sede se rechaza antes de crear la identidad y devuelve a Cognito el mensaje con la dirección del formulario completo.
 
-Las reglas no inspeccionan PII ni registran muestras de solicitudes. Es una regla de enrutamiento del registro, no una suite general de prevención de abuso. AWS WAF tiene cargos propios; compartir el ACL evita crear uno por ambiente.
+### Transición desde las reglas de registro
 
-La asociación de cada pool vive en su stack de plataforma con parámetro `SignupWebAclArn`. El rol CFN tiene permisos de asociación sobre ese ACL y los tres permisos dependientes de Cognito sobre el ARN exacto del pool propio. El bootstrap descubre el recurso `UserPool` del stack de cada ambiente y comprueba ARN, cuenta, región y tags Product/Environment antes de emitir esos permisos. No concede esos permisos cuando aún no existe el pool.
+1. Mantener los roles y el ACL compartido mientras se actualizan los stacks de cada ambiente. El nuevo workflow ignora `SIGNUP_WEB_ACL_ARN` y `COGNITO_WAF_POOL_READY`. El change set de plataforma debe retirar la asociación y actualizar el trigger previo sin reemplazar el pool, el cliente, las tablas ni el dominio.
+2. Probar development primero. Verificar el enlace de alta desde la portada, intento desde «Sign up» del login, dirección visible en el mensaje, ausencia de una cuenta incompleta, alta completa desde la aplicación, verificación de correo, callback PKCE y recuperación. El smoke automático comprueba las páginas, pero no acredita el mensaje visible ni el correo real. Si el proveedor suprime el mensaje o la experiencia resulta inaceptable, detener la promoción y restaurar la asociación con la plantilla anterior mientras el ACL siga disponible.
+3. Repetir la validación en testing antes de producción. Sólo cuando las tres plataformas se hayan desasociado y las cinco pilas de cada ambiente hayan retirado las alarmas, comprobar el change set del stack compartido. `checkMigration` impide que el bootstrap retire los permisos de borrado antes de esa transición. Confirmar además que no quedan asociaciones manuales del ACL `sedepulso-signup-routing`.
+4. Actualizar el stack compartido al final para retirar el ACL, sus reglas y los permisos sin uso. Conservar OIDC, buckets, límites y roles. No eliminar el stack completo. Las antiguas variables de GitHub no se leen ni se publican en el nuevo flujo.
 
-La integración WAF → Cognito no entrega el contexto ResourceTag en esa autorización dependiente: el primer despliegue real de development y una prueba STS acotada confirmaron AccessDenied aun con tags correctos. Por eso no se usa `userpool/*` con tags para esas tres acciones. WAF exige recurso global para desasociar/consultar algunas asociaciones; el permiso dependiente exacto de Cognito conserva el límite del pool propio.
+La [configuración de autorregistro](https://docs.aws.amazon.com/cognito/latest/developerguide/user-pool-settings-admin-create-user-policy.html) y las [opciones de marca de Cognito](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cognito-managedloginbranding.html) explican las restricciones.
 
-La primera creación de un ambiente requiere dos fases: crear la plataforma con `SignupWebAclArn` vacío, volver a ejecutar el bootstrap administrador para descubrir y autorizar el ARN recién creado, y desplegar de nuevo con el ACL configurado. No publicar el frontend antes de terminar la asociación y las verificaciones. Al sustituir un pool en el futuro, repetir ese bootstrap; nunca ampliar el alcance a todos los pools para evitarlo.
+### Antecedentes de la asociación retirada
 
 El 19 de noviembre de 2026 el primer deploy OIDC de development confirmó la federación, pero la asociación falló por ese contexto de tags ausente. El rollback intentó quitar las nuevas permissions boundaries y revertir atributos Cognito aditivos, ambas operaciones impedidas. Se completó conservando las boundaries y omitiendo únicamente `HealthFunctionRole`, `AccessFunctionRole`, `ConfigFunctionRole` y `UserPool`. El siguiente deploy, run 44615962505, realineó esos recursos, recreó los triggers y completó los tres smokes. Los runs posteriores confirmaron el estado sano: ese incidente quedó resuelto sin recrear el pool o las tablas ni habilitar la eliminación de boundaries.
 
@@ -115,7 +116,7 @@ La promoción development → testing → main terminó con los cuatro stacks de
 
 Cada artefacto final contiene manifest.json y los reportes smoke, signup y web del ambiente. En un rerun se seleccionó el artifact ID más reciente por created_at; no se eliminó la evidencia del primer intento. Los IDs y SHA anteriores identifican la aplicación verificada, aunque después se promueva documentación sin volver a desplegar runtime.
 
-El stack `sedepulso-ci-oidc` quedó actualizado y `COGNITO_WAF_POOL_READY=true` en los tres environments. Los tres permisos dependientes de Cognito para WAF se restringen actualmente a estos ARN, verificados contra su stack y tags:
+El stack `sedepulso-ci-oidc` quedó actualizado y `COGNITO_WAF_POOL_READY=true` en los tres environments. Los tres permisos dependientes de Cognito para WAF se restringieron entonces a estos ARN, verificados contra su stack y tags:
 
 | Ambiente | UserPool autorizado |
 | --- | --- |

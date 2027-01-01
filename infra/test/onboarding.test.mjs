@@ -178,3 +178,18 @@ test('database failures fail closed with a non-personal diagnostic and never rep
   const repo = { getMembership: async () => undefined, createWorkspace: async () => { throw new Error('sensitive simulated database details'); } };
   await assert.rejects(createPostConfirmationHandler({ repository: repo })(event('PostConfirmation_ConfirmSignUp')), (error) => error.message === 'signup_workspace_pending');
 });
+
+test('hosted signup cannot create an incomplete account or redirect to a caller-controlled host', async () => {
+  const { createPreSignUpHandler } = await implementation();
+  for (const registrationHost of ['sedepulso-development.lynxpardelle.com', 'sedepulso-testing.lynxpardelle.com', 'sedepulso.lynxpardelle.com']) {
+    const handler = createPreSignUpHandler({ registrationHost });
+    const hosted = event('PreSignUp_SignUp', { request: { userAttributes: { email: attributes.email }, clientMetadata: { registrationHost: 'other.invalid' } } });
+    await assert.rejects(handler(hosted), { message: `Para crear tu cuenta, completa los datos de la sede en https://${registrationHost}/registro` });
+    assert.deepEqual(hosted.response, {});
+    const complete = await handler(event('PreSignUp_SignUp'));
+    assert.equal(complete.response.autoConfirmUser, false);
+    assert.equal(complete.response.autoVerifyEmail, false);
+  }
+  const handler = createPreSignUpHandler({ registrationHost: 'other.invalid' });
+  await assert.rejects(handler(event('PreSignUp_SignUp', { request: { userAttributes: { email: attributes.email } } })), /signup_invalid_organization_name/);
+});

@@ -59,15 +59,14 @@ node --test infra/pilot/*.test.mjs
 cfn-lint --template infra/template.yaml infra/services/assets.yaml infra/services/inspections.yaml infra/services/pilot.yaml infra/frontend.yaml
 ```
 
-Para empaquetar y desplegar development desde PowerShell, una vez completado el [bootstrap OIDC y vinculado el pool exacto](docs/runbooks/ci-oidc.md):
+Para empaquetar y desplegar development desde PowerShell, una vez completado el [bootstrap OIDC](docs/runbooks/ci-oidc.md):
 
 ```powershell
 node infra/tools/package.mjs
-$env:COGNITO_WAF_POOL_READY = 'true'
 node infra/tools/deploy.mjs --environment development
 ```
 
-Un ambiente nuevo usa primero `COGNITO_WAF_POOL_READY=false`; el script crea sólo plataforma y se detiene. Repetir el bootstrap y reejecutar el workflow original de push con el pool preparado, antes de publicar el resto. Las entregas habituales se hacen por GitHub Actions.
+Para una cuenta existente, revisar primero la [migración de las reglas de registro](docs/runbooks/ci-oidc.md#transición-desde-las-reglas-de-registro). El acceso secundario desde la pantalla alojada de Cognito pierde la redirección automática. Comprobar el regreso al formulario de SedePulso en development antes de promover. Las entregas habituales se hacen por GitHub Actions.
 
 El despliegue modifica recursos AWS. El [runbook](docs/runbooks/despliegue.md) explica requisitos, identidades técnicas, smoke y actualización de un servicio. Testing y producción siguen `development → testing → main`.
 

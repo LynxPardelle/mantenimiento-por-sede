@@ -120,7 +120,7 @@ El [plan](../../plan/feature-mantenimiento-1.md) registra implementación, prueb
 
 Cognito ejecuta validación previa y activación posterior a la confirmación. Los tres atributos persistidos describen organización, sede y zona horaria; no confieren permisos. El servidor deriva los IDs del sujeto verificado, fija `plan=pilot` y usa una transacción para persistir organización y pertenencia. Reintentos o confirmaciones repetidas conservan la asignación inicial. Véase [contrato de registro](../contracts/registration.md).
 
-Un WAF regional compartido sólo redirige `GET /signup` del dominio Cognito de cada ambiente hacia su `/registro`; login, recuperación y las API JSON mantienen su funcionamiento. Esto evita presentar un formulario del proveedor que no recoge los datos de la sede.
+El alta se inicia en `/registro`. El formulario alojado por Cognito carece de los atributos de sede y ya no se redirige automáticamente. Si alguien usa ese acceso secundario, el trigger previo rechaza el alta incompleta con la dirección del formulario del ambiente. Login, recuperación, verificación de correo y autorización PKCE mantienen sus contratos.
 
 GitHub usa OIDC con subject inmutable y roles por environment; el rol de servicio CloudFormation exige una boundary de ejecución por ambiente. Las promociones conservan las protecciones existentes. Cada deploy ejecuta comprobaciones de dominio, aprovisionamiento y orígenes privados. El [runbook OIDC](../runbooks/ci-oidc.md) detalla alcances y límites IAM.
 

@@ -15,6 +15,12 @@ La interfaz usa las operaciones `SignUp`, `ConfirmSignUp` y, cuando la persona l
 
 Los tres atributos personalizados son de tipo String e inmutables. El cliente público puede escribir `email` y esos tres atributos, y leerlos junto con `email_verified`. No se define un secreto para el cliente. `ClientMetadata` no es una fuente de permisos ni de datos persistidos para este recorrido.
 
+## Acceso al registro
+
+El enlace «Crear cuenta» de SedePulso lleva a `/registro`. Al retirar las reglas regionales se pierde la redirección automática desde `/signup` del dominio del proveedor. La UI clásica de Cognito comparte el selector de registro y de recuperación. No ocultarlo ni desactivar el autorregistro, pues este último cambio impediría la operación pública `SignUp`.
+
+El trigger previo rechaza el intento del formulario alojado que sólo trae correo y ofrece la URL de registro a partir del host fijo del ambiente. El mensaje se entrega a Cognito, que controla cómo se muestra. Antes de promover desde development, comprobarlo en el navegador y verificar que no se guarden identidades incompletas.
+
 ## Validación previa
 
 `infra/functions/onboarding/index.mjs`, exportación `preSignUp`, atiende `PreSignUp_SignUp`. Valida los atributos y fija `autoConfirmUser`, `autoVerifyEmail` y `autoVerifyPhone` en `false`: el registro no evita la verificación normal de Cognito. Rechaza atributos personalizados adicionales, incluidos intentos de indicar organización, rol o plan mediante claves diferentes de las tres admitidas.

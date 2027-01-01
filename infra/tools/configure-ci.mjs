@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCiTemplate } from '../ci/template.mjs';
-import { discoverUserPools } from '../ci/pools.mjs';
+import { checkMigration } from '../ci/pools.mjs';
 import { ensureArtifactBucket } from '../ci/artifacts.mjs';
 import { aws, stackOutputs } from './aws.mjs';
 
@@ -28,8 +28,7 @@ if (providerExists) {
 }
 const zone = aws(['route53', 'list-hosted-zones-by-name', '--dns-name', 'lynxpardelle.com', '--max-items', '2']).HostedZones.find(({ Name, Config }) => Name === 'lynxpardelle.com.' && !Config.PrivateZone);
 if (!zone) throw new Error('No existe la zona pública lynxpardelle.com.');
-const userPoolArns = discoverUserPools(aws, { account, region });
-const template = buildCiTemplate({ account, providerArn, hostedZoneId: zone.Id.split('/').at(-1), subjectPrefix, region, userPoolArns });
+const template = buildCiTemplate({ account, providerArn, hostedZoneId: zone.Id.split('/').at(-1), subjectPrefix, region });
 await mkdir(out, { recursive: true });
 const templatePath = join(out, 'ci-template.json');
 await writeFile(templatePath, JSON.stringify(template, null, 2) + '\n');
@@ -37,6 +36,8 @@ if (process.argv.includes('--template-only')) {
   console.log(JSON.stringify({ templatePath, account, providerArn }));
   process.exit(0);
 }
+// Retiring shared permissions before the service stacks migrate would block their updates.
+checkMigration(aws, { account, region });
 const { bucket } = ensureArtifactBucket(aws, { account, region });
 aws(['cloudformation', 'deploy', '--region', region, '--stack-name', 'sedepulso-ci-oidc', '--template-file', templatePath, '--s3-bucket', bucket, '--s3-prefix', 'bootstrap/ci', '--capabilities', 'CAPABILITY_NAMED_IAM', '--no-fail-on-empty-changeset', '--tags', 'Product=sedepulso', 'Purpose=github-oidc'], { json: false, quiet: false });
 const outputs = stackOutputs('sedepulso-ci-oidc', region);
@@ -60,11 +61,9 @@ for (const [environment, branch] of [['development', 'development'], ['testing',
   const cloudFormationRole = outputs[id + 'CloudFormationRoleArn'];
   gh(['variable', 'set', 'AWS_DEPLOY_ROLE_ARN', '--repo', repository, '--env', environment, '--body', deployRole]);
   gh(['variable', 'set', 'CLOUDFORMATION_ROLE_ARN', '--repo', repository, '--env', environment, '--body', cloudFormationRole]);
-  gh(['variable', 'set', 'SIGNUP_WEB_ACL_ARN', '--repo', repository, '--env', environment, '--body', outputs.SignupWebAclArn]);
-  gh(['variable', 'set', 'COGNITO_WAF_POOL_READY', '--repo', repository, '--env', environment, '--body', String(Boolean(userPoolArns[environment]))]);
   gh(['variable', 'set', 'PILOT_OBSERVER_ROLE_ARN', '--repo', repository, '--env', environment, '--body', outputs[id + 'PilotRoleArn']]);
   gh(['variable', 'set', 'PILOT_REPORT_BUCKET', '--repo', repository, '--env', environment, '--body', outputs.PilotBucketName]);
-  summary.push({ environment, branch, deployRole, cloudFormationRole, runtimeBoundary: outputs[id + 'RuntimeBoundaryArn'], wafUserPoolArn: userPoolArns[environment] || null });
+  summary.push({ environment, branch, deployRole, cloudFormationRole, runtimeBoundary: outputs[id + 'RuntimeBoundaryArn'] });
 }
-await writeFile(join(out, 'ci-oidc.json'), JSON.stringify({ repository, subjectPrefix, region, providerArn, signupWebAclArn: outputs.SignupWebAclArn, stack: 'sedepulso-ci-oidc', environments: summary }, null, 2) + '\n');
-console.log(JSON.stringify({ repository, subjectPrefix, providerArn, signupWebAclArn: outputs.SignupWebAclArn, stack: 'sedepulso-ci-oidc', environments: summary }, null, 2));
+await writeFile(join(out, 'ci-oidc.json'), JSON.stringify({ repository, subjectPrefix, region, providerArn, stack: 'sedepulso-ci-oidc', environments: summary }, null, 2) + '\n');
+console.log(JSON.stringify({ repository, subjectPrefix, providerArn, stack: 'sedepulso-ci-oidc', environments: summary }, null, 2));
