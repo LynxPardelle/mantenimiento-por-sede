@@ -245,19 +245,6 @@ Resources:
     Properties:
       LogGroupName: !Sub '/aws/lambda/${SsrFunction}'
       RetentionInDays: 14
-  SsrFunctionErrors:
-    Type: AWS::CloudWatch::Alarm
-    Properties:
-      AlarmDescription: !Sub 'SedePulso ${Environment} - errores en SsrFunction'
-      Namespace: AWS/Lambda
-      MetricName: Errors
-      Dimensions: [{Name: FunctionName, Value: !Ref SsrFunction}]
-      Statistic: Sum
-      Period: 300
-      EvaluationPeriods: 1
-      Threshold: 1
-      ComparisonOperator: GreaterThanOrEqualToThreshold
-      TreatMissingData: notBreaching
 Outputs:
   AppUrl: {Value: !Sub 'https://${AppHost}'}
   StaticBucketName: {Value: !Ref StaticBucket}

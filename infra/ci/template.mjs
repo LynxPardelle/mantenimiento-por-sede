@@ -116,7 +116,6 @@ export function buildCiTemplate({ account, providerArn, hostedZoneId, subjectPre
             // HTTP API AccessLogSettings uses legacy log-delivery permissions without resource ARN support.
             statement('EnableHttpApiLogDelivery', ['logs:CreateLogDelivery', 'logs:GetLogDelivery', 'logs:UpdateLogDelivery', 'logs:DeleteLogDelivery', 'logs:ListLogDeliveries', 'logs:PutResourcePolicy', 'logs:DescribeResourcePolicies'], '*', globalRegion),
             statement('DescribeLogGroups', 'logs:DescribeLogGroups', '*', globalRegion),
-            statement('ErrorAlarms', ['cloudwatch:PutMetricAlarm', 'cloudwatch:DeleteAlarms', 'cloudwatch:DescribeAlarms', 'cloudwatch:TagResource', 'cloudwatch:UntagResource', 'cloudwatch:ListTagsForResource'], `arn:aws:cloudwatch:${region}:${account}:alarm:${prefix}*`),
             statement('ServerlessTransform', 'cloudformation:CreateChangeSet', transform),
           ]),
         }],

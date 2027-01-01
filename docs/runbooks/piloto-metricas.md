@@ -90,7 +90,7 @@ El [seguimiento del 21 de noviembre](../releases/2026-11-21-observador-programad
 
 El heartbeat de Codex `sedepulso-seguimiento-del-piloto` está activo en este chat a las **08:00 GMT-6**. Revisa el último resultado, frescura y pendientes; depende de la aplicación local y de sus accesos, sin SLA. No sustituye al workflow ni crea semanas de uso o participantes.
 
-Su prompt se actualizó mediante la herramienta de automatizaciones durante TASK-021: conserva horario, chat y estado activo, y ahora comprueba cinco stacks, once alarmas y `weeklyReviews` junto a sus comparaciones. Distingue estas declaraciones de los snapshots automáticos, conserva faltantes y no escribe mediciones o participantes inventados.
+La automatización externa original esperaba once alarmas por ambiente. Si sigue activa, ajustar esa expectativa al nuevo campo `operations.alarmMonitoring` antes de interpretar los reportes. Las validaciones de los cinco stacks y de `weeklyReviews` siguen vigentes.
 
 TASK-022 actualiza ese mismo heartbeat para revisar el último `schedule` exitoso de forma independiente. Su ausencia o antigüedad mayor de 26 horas se informa aunque un run manual o de publicación haya dejado un reporte fresco. Conserva el horario y las demás guardas; no crea otra automatización ni convierte el heartbeat local en una prueba del scheduler de GitHub.
 
@@ -99,12 +99,10 @@ En cada seguimiento comprobar:
 1. Último run del workflow y último run exitoso con `event=schedule`, por separado. Si no existe el programado o supera 26 horas, informar la ausencia aunque haya una ejecución manual reciente. Ante fallo revisar fase y diagnóstico autorizado sin imprimir datos de operación.
 2. `checkedAt` de `<ambiente>/reports/latest.json`: más de **26 horas** de antigüedad se informa como seguimiento desactualizado. Un run reciente sin reporte privado válido tampoco acredita frescura.
 3. Ambiente, `sourceCommit`, `runId`, guardias `billingEnabled=false` y `signupEnabled=true`, cinco stacks completos y las tablas monitorizadas activas. La metadata de tablas del observador sigue limitada a Access, Assets e Inspections; no obtiene registros privados de Pilot.
-4. `operations.alarmStates` y `alarmNotificationsConfigured`. Una alarma `ALARM` o `INSUFFICIENT_DATA` hace fallar el observador después de guardar el reporte; no se interpreta como cero incidencias.
+4. En reportes posteriores al retiro, `operations.alarmMonitoring` vale `disabled`, `alarmStates` vale `null` y `alarmNotificationsConfigured` vale `false`. No inferir cero incidentes ni cobertura continua. Los reportes previos mantienen la estructura histórica.
 5. `status`, cohorte real explícita, semana y faltantes. Mientras no haya inscripción real, continuar preparación y salud técnica con `awaiting-participant`.
 
 La lectura del 19 de noviembre a las 23:23:51 UTC encontró nueve alarmas propias de producción en `OK`, todas sin acciones de notificación. **Estado OK no equivale a avisos entregados.** El observador comunica el fallo mediante la conclusión de GitHub Actions; no envía correos ni incorpora destinatarios. Las notificaciones de GitHub dependen de la configuración de la cuenta y su entrega no está comprobada por este código.
-
-El stack Pilot añade dos alarmas, para la API y su exportador: el conjunto publicado y verificado es de once por ambiente. La observación descubre los nombres de las cinco pilas y confirma que todas las alarmas solicitadas aparecen; el antiguo recuento de nueve sólo describe la entrega histórica.
 
 ## Fuentes privadas y contrato de cohortes
 
@@ -164,11 +162,9 @@ La descripción del alcance, el protocolo de búsqueda, el criterio de nota úti
 
 Cada ambiente tiene un rol OIDC operacional separado, `sedepulso-pilot-<ambiente>-github`. Su confianza se limita al subject inmutable del repositorio y al environment autorizado. Las restricciones de rama del environment siguen siendo necesarias.
 
-El observador recibe consultas `dynamodb:Query` sobre tablas Assets e Inspections propias del ambiente y `DescribeTable` para Access, Assets e Inspections. Descubre outputs de los cinco stacks propios, observa alarmas del ambiente y lee el registro/reportes del prefijo propio. Puede invocar únicamente el exportador Pilot, cuyo rol de sólo lectura limita `Query` a `dynamodb:LeadingKeys=PILOT#REGISTRY`. No tiene `Query` directo sobre Pilot ni permiso para invocar su API de escritura. Sólo puede escribir reportes cifrados en su prefijo; no puede actualizar el registro ni borrar objetos.
+El observador recibe consultas `dynamodb:Query` sobre tablas Assets e Inspections propias del ambiente y `DescribeTable` para Access, Assets e Inspections. Descubre outputs de los cinco stacks propios y lee el registro/reportes del prefijo propio. Puede invocar únicamente el exportador Pilot, cuyo rol de sólo lectura limita `Query` a `dynamodb:LeadingKeys=PILOT#REGISTRY`. No tiene `Query` directo sobre Pilot ni permiso para invocar su API de escritura. Sólo puede escribir reportes cifrados en su prefijo; no puede actualizar el registro ni borrar objetos.
 
-La lectura de alarmas está limitada al ARN `alarm:sedepulso-<ambiente>-*`; no incluye alarmas compuestas. El catálogo [IAM de CloudWatch](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudwatch.html) permite ese alcance para alarmas métricas.
-
-El observador descubre los nombres físicos con `ListStackResources` en los cinco stacks propios y solicita `DescribeAlarms --alarm-names` con esos nombres exactos. La consulta por `--alarm-name-prefix` exige `alarm:*` en la autorización real; una prueba STS de la entrega anterior reprodujo el rechazo y comprobó los nombres explícitos con el ARN acotado. La nueva definición añade los dos nombres de Pilot al conjunto esperado de once. No ampliar el permiso global para resolver ese caso. Si falta una alarma solicitada, el reporte falla como incompleto.
+El rol del observador no necesita `ListStackResources` ni `DescribeAlarms`. La configuración prescinde de las once alarmas de pago de cada ambiente. Conservar los reportes históricos y revisar los fallos del workflow y los logs de diagnóstico cuando corresponda.
 
 No recibe `Scan`, escrituras DynamoDB, acceso a usuarios Cognito, Stripe ni despliegues. Las consultas seleccionan cohortes y sedes explícitas; el rol operacional conserva alcance sobre ambas tablas del ambiente y el límite por cohorte lo aplica el colector. No presentar esto como aislamiento IAM por participante.
 
