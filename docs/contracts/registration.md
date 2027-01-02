@@ -4,16 +4,24 @@ El registro público crea una organización nueva y una primera sede. No agrega 
 
 ## Formulario y atributos
 
-La interfaz usa las operaciones `SignUp`, `ConfirmSignUp` y, cuando la persona lo solicita, `ResendConfirmationCode` de Cognito. El inicio de sesión posterior conserva authorization code con PKCE. La contraseña sólo se entrega a Cognito y no llega a las funciones de aprovisionamiento.
+La interfaz usa las operaciones `SignUp`, `ConfirmSignUp` y, cuando la persona lo solicita, `ResendConfirmationCode` de Cognito. Al confirmar el correo se ofrece entrar en `/acceso`. La contraseña sólo se entrega a Cognito y no llega a las funciones de aprovisionamiento.
 
 | Dato | Atributo Cognito | Regla |
 | --- | --- | --- |
-| Correo | `email` | Correo válido, hasta 320 caracteres. Cognito verifica su posesión. |
+| Correo | `email` | Correo válido, hasta 254 caracteres en el formulario. Cognito verifica su posesión. |
 | Organización | `custom:organizationName` | Texto de 1 a 120 caracteres, sin controles; se eliminan espacios exteriores al guardar el espacio de trabajo. |
 | Primera sede | `custom:siteName` | Texto de 1 a 120 caracteres, sin controles. |
 | Zona horaria | `custom:timeZone` | Identificador aceptado por `Intl.DateTimeFormat`, hasta 100 caracteres; se guarda su forma canónica. |
 
 Los tres atributos personalizados son de tipo String e inmutables. El cliente público puede escribir `email` y esos tres atributos, y leerlos junto con `email_verified`. No se define un secreto para el cliente. `ClientMetadata` no es una fuente de permisos ni de datos persistidos para este recorrido.
+
+## Acceso y recuperación
+
+La portada y la confirmación enlazan a `/acceso`. Desde allí se puede ir a `/registro` o a `/recuperar`. Las tres pantallas envían los datos directamente a Cognito por HTTPS, sin incluir claves ni códigos en la URL. El formulario de registro sigue sujeto a `signupEnabled`. La suspensión de altas no impide entrar ni recuperar una cuenta existente.
+
+- `InitiateAuth` usa `USER_PASSWORD_AUTH` con el cliente público del ambiente. Si hay una invitación con contraseña temporal, `RespondToAuthChallenge` resuelve `NEW_PASSWORD_REQUIRED`. El desafío sólo se mantiene en memoria y se descarta al cancelarlo.
+- `ForgotPassword` inicia el envío al correo de recuperación. La interfaz muestra la misma indicación para una dirección desconocida. `ConfirmForgotPassword` recibe el código y la contraseña nueva. La persona debe entrar de nuevo y conserva la misma organización, sede y rol.
+- La pestaña guarda sólo el token de acceso, su vencimiento y el tipo de sesión en `sessionStorage`. La API valida el JWT. Salir borra la sesión de la pestaña. El callback anterior sólo canjea una transacción PKCE válida ya iniciada en esa pestaña.
 
 ## Validación previa
 

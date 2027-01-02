@@ -15,14 +15,8 @@
       <a class="text-link" routerLink="/app"
         >Abrir mi operación <span aria-hidden="true">↗</span></a
       >
-    } @else {
-      <button
-        class="text-link"
-        (click)="login()"
-        [disabled]="!auth.config() || auth.loading() || auth.config()?.authMode !== 'cognito'"
-      >
-        Entrar <span aria-hidden="true">↗</span>
-      </button>
+    } @else if (auth.config()?.authMode !== 'demo') {
+      <a class="text-link" routerLink="/acceso">Entrar <span aria-hidden="true">↗</span></a>
     }
     @if (!auth.authenticated() && auth.config()?.authMode !== 'demo') {
       <a class="button primary small" routerLink="/registro">Crear cuenta</a>
@@ -57,8 +51,8 @@
         </div>
         <p class="hint">Sin tarjeta. Empieza con una sede y una cuenta individual.</p>
       }
-      @if (auth.error() || error()) {
-        <p role="alert" class="error-text">{{ error() || auth.error() }}</p>
+      @if (auth.error()) {
+        <p role="alert" class="error-text">{{ auth.error() }}</p>
         <button class="text-link" (click)="prepare()">Volver a intentar</button>
       }
       <p class="hero-footnote">

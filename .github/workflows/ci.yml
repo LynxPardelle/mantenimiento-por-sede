@@ -99,24 +99,11 @@ jobs:
       - run: npm --prefix frontend ci && npm --prefix infra ci
       - run: npm --prefix frontend run build
       - run: node infra/tools/package.mjs
-      - run: node infra/tools/deploy.mjs --environment "$DEPLOY_ENV"
+      - name: Publicar, verificar servicios, alta y web antes de retirar la asociación anterior
+        run: node infra/tools/deploy.mjs --environment "$DEPLOY_ENV" --verify
         env:
           DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
           CLOUDFORMATION_ROLE_ARN: ${{ vars.CLOUDFORMATION_ROLE_ARN }}
-          SIGNUP_WEB_ACL_ARN: ${{ vars.SIGNUP_WEB_ACL_ARN }}
-          COGNITO_WAF_POOL_READY: ${{ vars.COGNITO_WAF_POOL_READY }}
-      - name: Verificar ambiente publicado
-        run: node infra/tools/smoke-cloud.mjs --environment "$DEPLOY_ENV"
-        env:
-          DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
-      - name: Verificar alta y organización aislada
-        run: node infra/tools/provision-signup-smoke.mjs --environment "$DEPLOY_ENV"
-        env:
-          DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
-      - name: Verificar HTTPS y orígenes privados
-        run: node infra/tools/verify-web.mjs --environment "$DEPLOY_ENV"
-        env:
-          DEPLOY_ENV: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
       - name: Asumir rol separado de observación
         uses: aws-actions/configure-aws-credentials@v4
         with:

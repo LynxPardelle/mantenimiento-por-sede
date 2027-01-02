@@ -1,0 +1,68 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.registration-layout {
+  width: 100%;
+  margin-block: 0 auto;
+}
+.registration-intro h1 {
+  text-wrap: balance;
+}
+.registration-panel :is(h2, p) {
+  overflow-wrap: anywhere;
+}
+.registration-panel .field small {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+}
+.registration-panel .field .error-text {
+  color: #773f2d;
+}
+.registration-panel .message.error {
+  color: #773f2d;
+}
+.form-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  flex-wrap: wrap;
+  margin-top: 1.1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+.form-links .text-link {
+  min-height: 44px;
+  font-size: 0.88rem;
+}
+@media (max-width: 800px) {
+  .registration-layout {
+    gap: 1.5rem;
+    padding-bottom: 2.75rem;
+  }
+  .registration-intro {
+    padding-top: 0;
+  }
+  .registration-intro h1 {
+    font-size: clamp(1.9rem, 8vw, 2.65rem);
+    margin-block: 0.65rem 0;
+  }
+  .registration-intro .intro-detail {
+    display: none;
+  }
+  .registration-panel .field input {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 380px) {
+  .site-header {
+    padding-inline: 1rem;
+    gap: 0.5rem;
+  }
+  .site-header .text-link {
+    gap: 0.2rem;
+  }
+}

@@ -1,0 +1,142 @@
+<a class="skip-link" href="/acceso#panel-acceso">Ir al formulario de acceso</a>
+<header class="site-header">
+  <a class="brand" routerLink="/" aria-label="SedePulso, inicio">
+    <span class="brand-mark" aria-hidden="true">∿</span>SedePulso<span
+      class="brand-dot"
+      aria-hidden="true"
+      >.</span
+    >
+  </a>
+  <a class="text-link" routerLink="/">Volver al sitio <span aria-hidden="true">↗</span></a>
+</header>
+<main class="registration-layout">
+  <aside class="registration-intro">
+    <p class="eyebrow">SEDEPULSO · MANTENIMIENTO PREVENTIVO</p>
+    <h1>Tu operación,<br /><em>sede por sede.</em></h1>
+    <p class="intro-detail">
+      Consulta qué equipos necesitan atención, programa tu próxima inspección y revisa el historial
+      de cada sede.
+    </p>
+  </aside>
+  <section
+    id="panel-acceso"
+    class="registration-panel"
+    tabindex="-1"
+    [attr.aria-busy]="access.busy()"
+  >
+    @if (!access.auth.config()) {
+      <h2>Preparando el acceso…</h2>
+      @if (access.auth.error()) {
+        <p role="alert" class="message error">{{ access.auth.error() }}</p>
+        <button type="button" class="button secondary" (click)="access.prepare()">
+          Volver a intentar
+        </button>
+      }
+    } @else if (!access.available()) {
+      <h2>Estás en la demostración local.</h2>
+      <p>Para entrar con tu cuenta, abre el sitio publicado de SedePulso.</p>
+      <a class="button secondary" routerLink="/">Volver a SedePulso</a>
+    } @else {
+      <p class="eyebrow">{{ temporary() ? 'INVITACIÓN' : 'ACCESO A TU CUENTA' }}</p>
+      <h2>{{ temporary() ? 'Elige tu contraseña' : 'Entrar a SedePulso' }}</h2>
+      @if (resetComplete()) {
+        <p role="status" class="message">Contraseña actualizada. Entra con tu nueva contraseña.</p>
+      }
+      @if (temporary()) {
+        <p role="status">Tu contraseña de invitación es temporal. Crea una nueva para entrar.</p>
+      }
+      <form novalidate (submit)="enter($event)">
+        @if (temporary()) {
+          <app-new-password-fields prefix="temporary" [fields]="replacement" />
+        } @else {
+          <div class="field">
+            <label for="sign-in-email">Correo electrónico</label>
+            <input
+              id="sign-in-email"
+              type="email"
+              autocomplete="username"
+              inputmode="email"
+              autocapitalize="none"
+              [formField]="credentials.email"
+              aria-describedby="sign-in-email-help"
+              [attr.aria-invalid]="credentials.email().touched() && credentials.email().invalid()"
+            />
+            <small id="sign-in-email-help" class="error-text" aria-live="polite">
+              @if (credentials.email().touched() && credentials.email().invalid()) {
+                Escribe un correo válido.
+              }
+            </small>
+          </div>
+          <div class="field">
+            <label for="sign-in-password">Contraseña</label>
+            <input
+              id="sign-in-password"
+              type="password"
+              autocomplete="current-password"
+              [formField]="credentials.password"
+              aria-describedby="sign-in-password-help"
+              [attr.aria-invalid]="
+                credentials.password().touched() && credentials.password().invalid()
+              "
+            />
+            <small id="sign-in-password-help" class="error-text" aria-live="polite">
+              @if (credentials.password().touched() && credentials.password().invalid()) {
+                Escribe tu contraseña.
+              }
+            </small>
+          </div>
+        }
+        @if (access.error()) {
+          <p class="message error" role="alert">
+            {{ access.error() }}
+            @if (access.kind() === 'unconfirmed') {
+              <a class="text-link" routerLink="/registro">Ir a registro para confirmar tu correo</a>
+            }
+          </p>
+        }
+        @if (temporary()) {
+          <button
+            type="submit"
+            id="temporary-submit"
+            class="button primary"
+            [disabled]="access.busy() || replacement().invalid()"
+          >
+            {{ access.busy() ? 'Guardando…' : 'Guardar y entrar' }}
+            <span aria-hidden="true">→</span>
+          </button>
+        } @else {
+          <button
+            type="submit"
+            id="sign-in-submit"
+            class="button primary"
+            [disabled]="access.busy() || credentials().invalid()"
+          >
+            {{ access.busy() ? 'Entrando…' : 'Entrar' }} <span aria-hidden="true">→</span>
+          </button>
+        }
+      </form>
+      <div class="form-links">
+        @if (temporary()) {
+          <button
+            type="button"
+            id="temporary-cancel"
+            class="text-link"
+            [disabled]="access.busy()"
+            (click)="cancel()"
+          >
+            Volver al acceso
+          </button>
+        } @else {
+          <a class="text-link" routerLink="/recuperar">Olvidé mi contraseña</a>
+          <a class="text-link" routerLink="/registro"
+            >Crear cuenta <span aria-hidden="true">→</span></a
+          >
+        }
+      </div>
+    }
+  </section>
+</main>
+<footer class="site-footer">
+  <span>SedePulso · Un producto de ZooBeriah Systems</span>
+  <a routerLink="/status">Estado del servicio</a>
+</footer>
