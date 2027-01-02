@@ -26,45 +26,25 @@ Para la demostración: `node infra/tools/serve-local.mjs` y, en otra terminal, `
 
 ## Desplegar development
 
-El workflow obtiene `COGNITO_WAF_POOL_READY` de las variables del environment de GitHub. El orquestador exige un valor explícito `true` o `false`; no basta con invocar el script sin esa configuración. El bootstrap `node infra/tools/configure-ci.mjs` comprueba los pools existentes y publica ese valor, los roles OIDC/CloudFormation y `SIGNUP_WEB_ACL_ARN` por ambiente.
+Para una instalación nueva, preparar primero los roles OIDC de los ambientes con el bootstrap administrador. Para migrar una cuenta existente, conservar los roles originales hasta retirar las asociaciones y alarmas. Consultar la [secuencia y puerta de verificación del registro](ci-oidc.md#transición-desde-las-reglas-de-registro) antes de promover.
 
-Para una plataforma de development ya creada y cuyo pool exacto fue autorizado por el bootstrap, desde PowerShell en la raíz:
-
-```powershell
-$env:COGNITO_WAF_POOL_READY = 'true'
-node infra/tools/deploy.mjs --environment development
-```
-
-Usar `true` únicamente después de que `configure-ci.mjs` haya descubierto y autorizado el ARN real del pool. El comando modifica AWS y despliega plataforma → Pilot → Assets → Inspections → frontend. Conservar región, nombres y outputs de los cinco stacks. El dominio esperado es `https://sedepulso-development.lynxpardelle.com`; comprobar emisión del certificado, DNS y CloudFront antes de informar disponibilidad.
-
-La creación inicial de cada ambiente tiene dos fases:
-
-1. Ejecutar `configure-ci.mjs` desde la sesión administradora autorizada. Si el pool todavía no existe, el bootstrap publica `COGNITO_WAF_POOL_READY=false`. La primera ejecución del workflow crea sólo la plataforma con `SignupWebAclArn` vacío y se detiene deliberadamente con salida no exitosa. No publica los servicios ni el frontend, y no acredita una entrega del ambiente.
-2. Volver a ejecutar `configure-ci.mjs`: descubre el pool creado, comprueba cuenta/región/tags y autoriza su ARN exacto para la asociación WAF. Publica `COGNITO_WAF_POOL_READY=true`. Reejecutar el workflow del mismo ambiente para asociar el ACL y completar servicios, frontend y comprobaciones.
-
-Para crear únicamente esa plataforma inicial en una sesión local de development:
+Desde PowerShell en la raíz del repositorio, tras empaquetar los servicios:
 
 ```powershell
-$env:COGNITO_WAF_POOL_READY = 'false'
-node infra/tools/deploy.mjs --environment development --service platform
-node infra/tools/configure-ci.mjs
-$env:COGNITO_WAF_POOL_READY = 'true'
-node infra/tools/deploy.mjs --environment development
+node infra/tools/deploy.mjs --environment development --verify
 ```
 
-La detención tras la primera instrucción de despliegue es intencional: comprobar que la plataforma terminó de crearse y ejecutar después las instrucciones siguientes. La variable local no sustituye la verificación del bootstrap. Si se reemplaza un pool, repetir estas fases para autorizar el nuevo ARN; no ampliar los permisos a todos los pools. El [runbook OIDC](ci-oidc.md) explica el alcance de roles, las variables y el enrutamiento WAF del registro.
+Este comando modifica AWS y despliega plataforma → Pilot → Assets → Inspections → frontend. La opción `--verify` ejecuta los tres smokes y sólo después retira la asociación de registro anterior, si existe. Publicar sin esa opción conserva la asociación. Durante la transición, usar la publicación completa para cambiar el frontend. Conservar región, nombres y outputs de los cinco stacks. El dominio esperado es `https://sedepulso-development.lynxpardelle.com`. Comprobar certificado, DNS, CloudFront, alta desde la aplicación, login y recuperación antes de informar disponibilidad.
 
 Para actualizar un único servicio conservando sus contratos:
 
 ```powershell
-$env:COGNITO_WAF_POOL_READY = 'true'
 node infra/tools/deploy.mjs --environment development --service assets
 ```
 
 Para actualizar sólo la inscripción y el exportador del piloto con sus contratos actuales:
 
 ```powershell
-$env:COGNITO_WAF_POOL_READY = 'true'
 node infra/tools/deploy.mjs --environment development --service pilot
 ```
 
@@ -102,13 +82,13 @@ Para Pilot, abrir `/app/piloto` como coordinador, guardar y recargar un borrador
 
 Comprobar HTML SSR, hidratación sin errores, navegación y estáticos. Verificar que `/api/*` llega a HTTP API y que no se cachean respuestas operativas ni datos personalizados entre usuarios.
 
-Probar acceso anónimo directo a S3 y Function URL: debe denegarse. La política de SSR limita CloudFront al ARN de la distribución e incluye `lambda:InvokeFunctionUrl` y `lambda:InvokeFunction`. Comprobar PKCE, callback del ambiente y cierre de sesión.
+Probar acceso anónimo directo a S3 y Function URL: debe denegarse. La política de SSR limita CloudFront al ARN de la distribución e incluye `lambda:InvokeFunctionUrl` y `lambda:InvokeFunction`. Desde «Entrar», comprobar `/acceso`, sus enlaces a `/registro` y `/recuperar` y el retorno al acceso. Probar correo de verificación y de recuperación con un buzón técnico autorizado. Comprobar inicio y cierre de sesión, una sesión anterior, PKCE y callback del ambiente.
 
 Un `200` de salud sólo verifica Health. No confirma autorización, tablas o renderizado SSR.
 
 ## CI, promoción y operación
 
-Las plantillas dejan de crear las once alarmas de pago por ambiente. Para migrar un despliegue existente, promover los cinco stacks y el observador por development, testing y main con los roles actuales. Comprobar la ausencia de alarmas de estos stacks y verificar que el reporte privado indica `alarmMonitoring=disabled`. Después, actualizar el stack compartido con la plantilla de CI para retirar permisos. Hacerlo antes impediría que CloudFormation elimine las alarmas. No borrar manualmente recursos de otras aplicaciones ni el stack de roles.
+Las plantillas dejan de crear las once alarmas de pago por ambiente. Para migrar un despliegue existente, promover los cinco stacks y el observador por development, testing y main con los roles actuales. Comprobar la ausencia de alarmas de estos stacks y verificar que el reporte privado indica `alarmMonitoring=disabled`. Cuando también se haya comprobado la retirada de las asociaciones de registro de los tres ambientes, actualizar el stack compartido con la plantilla de CI para retirar permisos. Hacerlo antes impediría que CloudFormation elimine las alarmas. No borrar manualmente recursos de otras aplicaciones ni el stack de roles.
 
 El observador comprueba salud pública y configuración durante sus ejecuciones. No alerta en tiempo real ni detecta necesariamente un fallo entre ellas. Para investigar un incidente, consultar los registros de Lambda y API por hora y requestId, sin copiar cuerpos, tokens ni datos personales.
 

@@ -8,12 +8,6 @@ Parameters:
   AppHost:
     Type: String
     AllowedPattern: '^sedepulso(-development|-testing)?\.lynxpardelle\.com$'
-  SignupWebAclArn:
-    Type: String
-    Default: ''
-    Description: ACL regional de SedePulso que dirige el registro Hosted UI a la aplicación.
-Conditions:
-  HasSignupWebAcl: !Not [!Equals [!Ref SignupWebAclArn, '']]
 Globals:
   Function:
     Runtime: nodejs24.x
@@ -74,16 +68,10 @@ Resources:
       VerificationMessageTemplate:
         DefaultEmailOption: CONFIRM_WITH_CODE
         EmailSubject: 'Confirma tu correo de SedePulso'
-        EmailMessage: 'Tu código de confirmación de SedePulso es {####}. Escríbelo en la pantalla de registro que abriste. Si no solicitaste esta cuenta, ignora este mensaje.'
+        EmailMessage: 'Tu código de confirmación de SedePulso es {####}. Escríbelo en la pantalla donde solicitaste el código. Si no lo solicitaste, ignora este mensaje.'
       Policies:
         PasswordPolicy: {MinimumLength: 14, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: true}
       UserPoolTags: {Product: sedepulso, Environment: !Ref Environment}
-  SignupWebAclAssociation:
-    Type: AWS::WAFv2::WebACLAssociation
-    Condition: HasSignupWebAcl
-    Properties:
-      ResourceArn: !GetAtt UserPool.Arn
-      WebACLArn: !Ref SignupWebAclArn
   AppClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
@@ -98,7 +86,7 @@ Resources:
       SupportedIdentityProviders: [COGNITO]
       CallbackURLs: [!Sub 'https://${AppHost}/auth/callback']
       LogoutURLs: [!Sub 'https://${AppHost}/']
-      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH, ALLOW_ADMIN_USER_PASSWORD_AUTH]
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH, ALLOW_ADMIN_USER_PASSWORD_AUTH, ALLOW_USER_PASSWORD_AUTH]
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
       AccessTokenValidity: 15

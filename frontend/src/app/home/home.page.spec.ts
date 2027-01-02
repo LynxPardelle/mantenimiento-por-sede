@@ -20,6 +20,7 @@ describe('Sitio comercial de SedePulso', () => {
     fixture.detectChanges();
     const html = fixture.nativeElement as HTMLElement;
     expect(html.querySelector('a[href="/registro"]')).not.toBeNull();
+    expect(html.querySelector('a[href="/acceso"]')?.textContent).toContain('Entrar');
     expect(html.textContent).toContain('Piloto');
     expect(html.textContent).toContain('Operación');
     expect(html.textContent).toContain('Red');
