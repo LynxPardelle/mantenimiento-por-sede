@@ -3,6 +3,7 @@ import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existingRouting, retainRouting, verifyRelease } from './native-transition.mjs';
 import { aws, stackOutputs } from './aws.mjs';
 
 const infra = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -11,6 +12,8 @@ const environment = args[args.indexOf('--environment') + 1];
 if (!['development', 'testing', 'production'].includes(environment)) throw new Error('Especifica --environment development|testing|production.');
 const service = args.includes('--service') ? args[args.indexOf('--service') + 1] : 'all';
 if (!['all', 'platform', 'assets', 'inspections', 'pilot', 'frontend'].includes(service)) throw new Error('--service debe ser platform|assets|inspections|pilot|frontend|all.');
+const verify = args.includes('--verify');
+if (verify && service !== 'all') throw new Error('--verify requiere la publicación completa.');
 const region = 'us-east-1'; // ACM para CloudFront vive en esta región.
 const expected = { development: 'development', testing: 'testing', production: 'main' }[environment];
 const branch = execFileSync('git', ['branch', '--show-current'], { cwd: infra, encoding: 'utf8' }).trim();
@@ -48,14 +51,33 @@ catch {
 }
 const prefix = `sedepulso-${environment}`;
 const reports = {};
+const routingContext = { stack: `${prefix}-platform`, account, region };
+const routing = ['all', 'platform', 'frontend'].includes(service) && existingRouting(aws, routingContext);
+if (service === 'frontend' && routing) throw new Error('Durante la transición publica plataforma y frontend juntos con --verify.');
+let finishTransition;
 async function deploy(service, template, parameters) {
-  const name = `${prefix}-${service}`;
   const packaged = join(infra, '.artifacts', `${service}.packaged.yaml`);
-  console.log(`Empaquetando ${name}...`);
+  console.log(`Empaquetando ${prefix}-${service}...`);
   aws(['cloudformation', 'package', '--region', region, '--template-file', join(infra, template), '--s3-bucket', bucket, '--s3-prefix', `${environment}/${manifest.release}/${service}`, '--output-template-file', packaged], { json: false });
+  if (service === 'platform' && routing) {
+    const transition = join(infra, '.artifacts', 'platform.transition.yaml');
+    await writeFile(transition, retainRouting(await readFile(packaged, 'utf8')));
+    const outputs = publish(service, transition, { ...parameters, SignupWebAclArn: routing }, 'transition.yaml');
+    finishTransition = () => {
+      if (existingRouting(aws, routingContext) !== routing) throw new Error('La asociación cambió durante la entrega.');
+      console.log('Acceso nativo verificado. Retirando la asociación de registro de la plataforma.');
+      publish(service, packaged, parameters);
+      if (existingRouting(aws, routingContext)) throw new Error('La plataforma conserva la asociación de registro.');
+    };
+    return outputs;
+  }
+  return publish(service, packaged, parameters);
+}
+function publish(service, packaged, parameters, filename = 'template.yaml') {
+  const name = `${prefix}-${service}`;
   aws(['cloudformation', 'validate-template', '--region', region, '--template-body', `file://${packaged}`]);
   // Preserve the exact service template and manifest alongside immutable code for a later rollback.
-  aws(['s3', 'cp', packaged, `s3://${bucket}/${environment}/${manifest.release}/${service}/template.yaml`, '--only-show-errors'], { json: false });
+  aws(['s3', 'cp', packaged, `s3://${bucket}/${environment}/${manifest.release}/${service}/${filename}`, '--only-show-errors'], { json: false });
   aws(['s3', 'cp', join(infra, '.artifacts', 'manifest.json'), `s3://${bucket}/${environment}/${manifest.release}/manifest.json`, '--only-show-errors'], { json: false });
   console.log(`Publicando ${name}...`);
   aws(['cloudformation', 'deploy', '--region', region, '--stack-name', name, '--template-file', packaged, '--capabilities', 'CAPABILITY_IAM', 'CAPABILITY_AUTO_EXPAND', '--no-fail-on-empty-changeset', ...(process.env.CLOUDFORMATION_ROLE_ARN ? ['--role-arn', process.env.CLOUDFORMATION_ROLE_ARN] : []), '--tags', 'Product=sedepulso', `Environment=${environment}`, '--parameter-overrides', ...Object.entries(parameters).map(([key, value]) => `${key}=${value}`)], { json: false, quiet: false });
@@ -67,14 +89,7 @@ async function selected(name, template, parameters) {
   reports[name] = stackOutputs(`${prefix}-${name}`, region);
   return reports[name];
 }
-const poolReady = process.env.COGNITO_WAF_POOL_READY;
-if (!['true', 'false'].includes(poolReady)) throw new Error('Ejecuta configure-ci.mjs y usa COGNITO_WAF_POOL_READY=true|false del ambiente.');
-const bootstrapPlatform = poolReady === 'false';
-if (bootstrapPlatform && !['all', 'platform'].includes(service)) throw new Error('Primero crea la plataforma y vincula el pool exacto con configure-ci.mjs.');
-const signupWebAclArn = bootstrapPlatform ? '' : (process.env.SIGNUP_WEB_ACL_ARN || stackOutputs('sedepulso-ci-oidc', region).SignupWebAclArn);
-if (!bootstrapPlatform && !signupWebAclArn) throw new Error('Configura la ACL de registro con node infra/tools/configure-ci.mjs.');
-const platform = await selected('platform', 'template.yaml', { Environment: environment, AppHost: host, SignupWebAclArn: signupWebAclArn });
-if (bootstrapPlatform) throw new Error('Plataforma inicial creada sin asociación WAF. Ejecuta configure-ci.mjs para autorizar su pool exacto y reejecuta este workflow antes de publicar servicios o frontend.');
+const platform = await selected('platform', 'template.yaml', { Environment: environment, AppHost: host });
 const shared = { Environment: environment, ApiId: platform.ApiId, AuthorizerId: platform.AuthorizerId, AccessFunctionName: platform.AccessFunctionName, AccessFunctionArn: platform.AccessFunctionArn };
 if (service === 'all' || service === 'pilot') await selected('pilot', 'services/pilot.yaml', shared);
 if (['all', 'assets', 'inspections'].includes(service)) {
@@ -92,6 +107,14 @@ const frontend = await deploy('frontend', 'frontend.yaml', { Environment: enviro
 console.log('Publicando estáticos con nombres versionados...');
 if (!previousFrontend || previousFrontend.StaticBucketName !== frontend.StaticBucketName) publishStatic(frontend.StaticBucketName);
 aws(['cloudfront', 'create-invalidation', '--distribution-id', frontend.DistributionId, '--paths', '/']);
+}
+if (verify) {
+  await verifyRelease((smoke) => {
+    console.log(`Verificando ${environment}: ${smoke}...`);
+    execFileSync(process.execPath, [join(infra, 'tools', `${smoke}.mjs`), '--environment', environment], { stdio: 'inherit' });
+  }, finishTransition);
+} else if (finishTransition) {
+  console.log('Se conservó la asociación existente. Completa la publicación con --verify para retirarla.');
 }
 await writeFile(join(infra, '.artifacts', `${environment}.json`), JSON.stringify({ product: 'SedePulso', environment, host, release: manifest.release, stacks: reports }, null, 2) + '\n');
 console.log(JSON.stringify({ product: 'SedePulso', environment, service, ...(reports.frontend ? { url: `https://${host}` } : {}), release: manifest.release }));

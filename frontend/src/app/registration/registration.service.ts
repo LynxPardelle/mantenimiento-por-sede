@@ -99,6 +99,7 @@ export class RegistrationService {
             },
             timeout: 15000,
             transferCache: false,
+            redirect: 'error',
           },
         ),
       );

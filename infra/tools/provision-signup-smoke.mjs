@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
+import { nativeSignIn } from './native-smoke.mjs';
 import { aws, stackOutputs } from './aws.mjs';
 import { signupProfile, workspaceIdentifiers } from '../functions/onboarding/index.mjs';
 
@@ -92,11 +93,16 @@ if (repair) {
     const token = authentication.AuthenticationResult?.AccessToken;
     if (!token) throw new Error('signup_smoke_auth_failed');
     const host = `https://sedepulso${environment === 'production' ? '' : '-' + environment}.lynxpardelle.com`;
-    const response = await fetch(`${host}/api/v1/sites`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
-    assert.equal(response.status, 200);
-    const sites = await response.json();
-    assert.deepEqual(sites.items, [{ id: identifiers.siteId, name: 'Sede de prueba de registro', timeZone: 'America/Mexico_City', role: 'coordinator' }]);
+    const checkSites = async (accessToken) => {
+      const response = await fetch(`${host}/api/v1/sites`, { headers: { authorization: `Bearer ${accessToken}` }, redirect: 'error', signal: AbortSignal.timeout(30000) });
+      assert.equal(response.status, 200);
+      const sites = await response.json();
+      assert.deepEqual(sites.items, [{ id: identifiers.siteId, name: 'Sede de prueba de registro', timeZone: 'America/Mexico_City', role: 'coordinator' }]);
+    };
+    await checkSites(token);
     checks.push('identidad real consulta su sede mediante JWT y CloudFront');
+    await checkSites(await nativeSignIn({ clientId: platform.ClientId, username, password }));
+    checks.push('acceso nativo USER_PASSWORD_AUTH consulta la misma sede mediante JWT');
   } finally {
     const cleanupErrors = [];
     const cleanup = (operation) => { try { operation(); } catch (error) { cleanupErrors.push(error.message); } };
@@ -112,7 +118,7 @@ if (repair) {
     assert.equal(read(organizationKey(identifiers.orgId)), undefined);
     checks.push('membresía y organización temporales eliminadas');
   }
-  const report = { product: 'SedePulso', environment, checkedAt: new Date().toISOString(), checks, ephemeralAccountDeleted: created, emailDeliveryTested: false };
+  const report = { product: 'SedePulso', environment, checkedAt: new Date().toISOString(), checks, ephemeralAccountDeleted: created, nativeSignIn: true, emailDeliveryTested: false };
   const artifacts = join(dirname(fileURLToPath(import.meta.url)), '..', '.artifacts');
   await mkdir(artifacts, { recursive: true });
   await writeFile(join(artifacts, `signup-${environment}.json`), JSON.stringify(report, null, 2) + '\n');

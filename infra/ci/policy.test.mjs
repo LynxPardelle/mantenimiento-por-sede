@@ -32,18 +32,6 @@ test('HTTP API stage creation receives only its demonstrated literal tagging per
   assert.ok(!template.Metadata, 'The lint exception must never be global');
 });
 
-test('WAF Cognito permissions use discovered exact pool ARNs and fail closed before bootstrap', () => {
-  assert.ok(!cfnStatements('Testing').some(({ Sid }) => Sid === 'OwnPoolWafAssociation'));
-  const arn = 'arn:aws:cognito-idp:us-east-1:123456789012:userpool/us-east-1_Dev123';
-  const scoped = buildCiTemplate({ account: '123456789012', providerArn: 'provider', hostedZoneId: 'Z123456', userPoolArns: { development: arn } });
-  const statements = scoped.Resources.DevelopmentCloudFormationRole.Properties.ManagedPolicyArns.flatMap(({ Ref }) => scoped.Resources[Ref].Properties.PolicyDocument.Statement);
-  const permission = statements.find(({ Sid }) => Sid === 'OwnPoolWafAssociation');
-  assert.equal(permission.Resource, arn);
-  assert.equal(permission.Condition, undefined);
-  assert.deepEqual(permission.Action, ['cognito-idp:AssociateWebACL', 'cognito-idp:DisassociateWebACL', 'cognito-idp:GetWebACLForResource']);
-  assert.throws(() => buildCiTemplate({ account: '123456789012', providerArn: 'provider', hostedZoneId: 'Z123456', userPoolArns: { development: arn.replace('123456789012', '999999999999') } }), /ARN/);
-  assert.throws(() => buildCiTemplate({ account: '123456789012', providerArn: 'provider', hostedZoneId: 'Z123456', userPoolArns: { development: arn, testing: arn } }), /propio UserPool/);
-});
 test('OIDC trust is exact for repository, environment and STS audience', () => {
   for (const environment of ['development', 'testing', 'production']) {
     const id = environment[0].toUpperCase() + environment.slice(1);
@@ -84,27 +72,5 @@ test('OIDC deploy is restricted to own stacks, role and artifact prefix', () => 
     assert.equal(pass.Resource, `arn:aws:iam::123456789012:role/sedepulso-ci-${environment}-cloudformation`);
     const artifacts = statements.find(({ Sid }) => Sid === 'EnvironmentArtifacts');
     assert.ok(artifacts.Resource.endsWith(`/${environment}/*`));
-  }
-});
-test('shared WAF only redirects GET signup pages of the three product hosts', () => {
-  const acl = template.Resources.SignupWebAcl.Properties;
-  assert.deepEqual(acl.DefaultAction, { Allow: {} });
-  assert.equal(acl.Scope, 'REGIONAL');
-  assert.equal(acl.Rules.length, 3);
-  for (const environment of ['development', 'testing', 'production']) {
-    const rule = acl.Rules.find(({ Name }) => Name === 'signup-' + environment);
-    const conditions = rule.Statement.AndStatement.Statements.map(({ ByteMatchStatement }) => ByteMatchStatement);
-    const matches = (method, path, host) => conditions.every((condition) => {
-      const value = condition.FieldToMatch.Method ? method : condition.FieldToMatch.UriPath ? path : host.toLowerCase();
-      return condition.PositionalConstraint === 'EXACTLY' && value === condition.SearchString;
-    });
-    const host = `sedepulso-${environment}-123456789012.auth.us-east-1.amazoncognito.com`;
-    assert.equal(matches('GET', '/signup', host), true);
-    for (const path of ['/', '/login', '/oauth2/token', '/forgotPassword']) assert.equal(matches('GET', path, host), false);
-    assert.equal(matches('POST', '/signup', host), false);
-    assert.equal(matches('GET', '/signup', 'unrelated.auth.us-east-1.amazoncognito.com'), false);
-    assert.equal(rule.Action.Block.CustomResponse.ResponseCode, 302);
-    assert.equal(rule.Action.Block.CustomResponse.ResponseHeaders[0].Value, `https://sedepulso${environment === 'production' ? '' : '-' + environment}.lynxpardelle.com/registro`);
-    assert.equal(rule.VisibilityConfig.SampledRequestsEnabled, false);
   }
 });

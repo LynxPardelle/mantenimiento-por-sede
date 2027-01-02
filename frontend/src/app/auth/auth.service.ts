@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient, HttpInterceptorFn } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -14,7 +14,33 @@ export interface RuntimeConfig {
   logoutUri?: string;
   signupEnabled?: boolean;
 }
+export class NativeAuthError extends Error {
+  constructor(
+    readonly kind:
+      | 'unconfirmed'
+      | 'reset'
+      | 'invalid'
+      | 'rate'
+      | 'unavailable'
+      | 'expired'
+      | 'password'
+      | 'temporary',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type Operation =
+  'InitiateAuth' | 'RespondToAuthChallenge' | 'ForgotPassword' | 'ConfirmForgotPassword';
+interface CognitoResponse {
+  AuthenticationResult?: { AccessToken?: string; ExpiresIn?: number };
+  ChallengeName?: string;
+  Session?: string;
+  ChallengeParameters?: { USER_ID_FOR_SRP?: string; USERNAME?: string };
+}
 interface Session {
+  native?: boolean;
   accessToken: string;
   expiresAt: number;
 }
@@ -31,6 +57,8 @@ const transactionKey = 'sedepulso.login';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private invitation?: { username: string; session: string };
   readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly config = signal<RuntimeConfig | undefined>(undefined);
   readonly error = signal('');
@@ -103,32 +131,114 @@ export class AuthService {
     await this.initialize();
     const config = this.config();
     if (!this.browser || config?.authMode !== 'cognito' || !config.clientId) return;
-    const redirectUri = config.redirectUri || `${location.origin}/auth/callback`;
-    if (
-      new URL(redirectUri).origin !== location.origin ||
-      new URL(redirectUri).pathname !== '/auth/callback'
-    )
-      throw new Error('El destino del acceso no corresponde a esta aplicación.');
-    const verifier = randomUrlValue(64);
-    const state = randomUrlValue(32);
-    const challenge = base64Url(
-      new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))),
-    );
-    const transaction: LoginTransaction = { state, verifier, createdAt: Date.now(), redirectUri };
-    sessionStorage.setItem(transactionKey, JSON.stringify(transaction));
-    const authorize = new URL('/oauth2/authorize', this.authOrigin(config));
-    authorize.search = new URLSearchParams({
-      response_type: 'code',
-      client_id: config.clientId,
-      redirect_uri: redirectUri,
-      scope: 'openid profile email',
-      state,
-      code_challenge: challenge,
-      code_challenge_method: 'S256',
-    }).toString();
-    location.assign(authorize.href);
+    await this.router.navigateByUrl(this.token() ? '/app' : '/acceso');
   }
 
+  async signIn(email: string, password: string): Promise<void> {
+    this.cancelNewPassword();
+    const username = email.trim().toLowerCase();
+    const response = await this.call('InitiateAuth', {
+      AuthFlow: 'USER_PASSWORD_AUTH',
+      AuthParameters: { USERNAME: username, PASSWORD: password },
+    });
+    if (response?.ChallengeName === 'NEW_PASSWORD_REQUIRED' && response.Session) {
+      this.invitation = {
+        username:
+          response.ChallengeParameters?.USER_ID_FOR_SRP ||
+          response.ChallengeParameters?.USERNAME ||
+          username,
+        session: response.Session,
+      };
+      throw new NativeAuthError('temporary', 'Elige una contraseña nueva para entrar.');
+    }
+    this.acceptAuthentication(response);
+  }
+
+  cancelNewPassword(): void {
+    this.invitation = undefined;
+  }
+
+  async finishNewPassword(password: string): Promise<void> {
+    const invitation = this.invitation;
+    if (!invitation) throw invitationExpired();
+    const response = await this.call('RespondToAuthChallenge', {
+      ChallengeName: 'NEW_PASSWORD_REQUIRED',
+      Session: invitation.session,
+      ChallengeResponses: { USERNAME: invitation.username, NEW_PASSWORD: password },
+    });
+    if (this.invitation !== invitation) throw invitationExpired();
+    this.cancelNewPassword();
+    this.acceptAuthentication(response);
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    await this.call('ForgotPassword', { Username: email.trim().toLowerCase() });
+  }
+
+  async confirmPasswordReset(email: string, code: string, password: string): Promise<void> {
+    if (!/^\d{6}$/.test(code.trim()))
+      throw new NativeAuthError('invalid', 'Introduce los seis dígitos del correo.');
+    await this.call('ConfirmForgotPassword', {
+      Username: email.trim().toLowerCase(),
+      ConfirmationCode: code.trim(),
+      Password: password,
+    });
+    this.clearSession();
+  }
+
+  private async call(operation: Operation, payload: object): Promise<CognitoResponse> {
+    try {
+      await this.initialize();
+      const config = this.config();
+      if (
+        !this.browser ||
+        config?.authMode !== 'cognito' ||
+        !config.clientId ||
+        config.region !== 'us-east-1' ||
+        !config.userPoolId?.startsWith('us-east-1_')
+      ) {
+        throw unavailable();
+      }
+      return await firstValueFrom(
+        this.http.post<CognitoResponse>(
+          'https://cognito-idp.us-east-1.amazonaws.com/',
+          { ClientId: config.clientId, ...payload },
+          {
+            headers: {
+              'Content-Type': 'application/x-amz-json-1.1',
+              'X-Amz-Target': 'AWSCognitoIdentityProviderService.' + operation,
+            },
+            timeout: 15000,
+            transferCache: false,
+            redirect: 'error',
+          },
+        ),
+      );
+    } catch (cause) {
+      const name = cause instanceof HttpErrorResponse ? cause.error?.__type : undefined;
+      const type = typeof name === 'string' ? name.split('#').pop() : undefined;
+      if (
+        operation === 'ForgotPassword' &&
+        ['UserNotFoundException', 'InvalidParameterException', 'NotAuthorizedException'].includes(
+          type || '',
+        )
+      )
+        return {};
+      if (operation === 'RespondToAuthChallenge' && type === 'NotAuthorizedException') {
+        this.cancelNewPassword();
+        throw invitationExpired();
+      }
+      throw authError(type);
+    }
+  }
+
+  private acceptAuthentication(response: CognitoResponse): void {
+    const result = response?.AuthenticationResult;
+    if (response?.ChallengeName || !result?.AccessToken || !result.ExpiresIn) throw unavailable();
+    this.saveSession(result.AccessToken, result.ExpiresIn, true);
+  }
+
+  // Sólo se canjean transacciones PKCE ya iniciadas en una versión anterior.
   async completeLogin(search: string): Promise<void> {
     if (!this.browser) return;
     const params = new URLSearchParams(search);
@@ -179,26 +289,31 @@ export class AuthService {
         },
       ),
     );
-    if (!this.validAccessToken(response.access_token, config.clientId))
-      throw new Error('La respuesta de acceso no es válida.');
-    const claims = accessClaims(response.access_token);
-    const expiresAt = Math.min(
-      Number(claims['exp']) * 1000,
-      Date.now() + Number(response.expires_in) * 1000,
-    );
-    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now())
-      throw new Error('La sesión ya venció. Inicia sesión de nuevo.');
-    const session = { accessToken: response.access_token, expiresAt };
+    this.saveSession(response.access_token, response.expires_in, false);
+  }
+
+  private saveSession(accessToken: string, duration: number, native: boolean): void {
+    if (
+      !this.validAccessToken(accessToken, this.config()?.clientId) ||
+      !Number.isFinite(duration) ||
+      duration <= 0
+    )
+      throw unavailable();
+    const claims = accessClaims(accessToken);
+    const expiresAt = Math.min(Number(claims['exp']) * 1000, Date.now() + duration * 1000);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw unavailable();
+    const session = { accessToken, expiresAt, native };
     sessionStorage.setItem(sessionKey, JSON.stringify(session));
     this.session.set(session);
   }
 
   logout(): void {
+    const legacy = this.session() && !this.session()?.native;
     this.clearSession();
     if (!this.browser) return;
     sessionStorage.removeItem(transactionKey);
     const config = this.config();
-    if (config?.authMode === 'cognito' && config.clientId) {
+    if (legacy && config?.authMode === 'cognito' && config.clientId) {
       const logoutUri = config.logoutUri || `${location.origin}/`;
       if (new URL(logoutUri).origin !== location.origin) {
         location.assign('/');
@@ -214,6 +329,7 @@ export class AuthService {
   }
 
   clearSession(): void {
+    this.cancelNewPassword();
     this.session.set(undefined);
     this.demo.set(false);
     if (this.browser) {
@@ -234,8 +350,17 @@ export class AuthService {
   private validAccessToken(token: string, clientId?: string): boolean {
     try {
       const claims = accessClaims(token);
-      // La API verifica firma y emisor. El cliente sólo comprueba tipo, cliente y vencimiento.
+      // La validación criptográfica del JWT corresponde al autorizador de la API.
+      const config = this.config();
+      if (
+        config?.userPoolId &&
+        claims['iss'] !==
+          'https://cognito-idp.' + config.region + '.amazonaws.com/' + config.userPoolId
+      )
+        return false;
       return (
+        !!clientId &&
+        Number.isFinite(claims['exp']) &&
         claims['token_use'] === 'access' &&
         claims['client_id'] === clientId &&
         Number(claims['exp']) * 1000 > Date.now()
@@ -251,14 +376,44 @@ function accessClaims(token: string): Record<string, unknown> {
   if (!encoded) throw new Error('Token inválido');
   return JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>;
 }
-function base64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/g, '');
+function unavailable(): NativeAuthError {
+  return new NativeAuthError(
+    'unavailable',
+    'No pudimos completar la solicitud. Vuelve a intentarlo.',
+  );
 }
-function randomUrlValue(size: number): string {
-  return base64Url(crypto.getRandomValues(new Uint8Array(size)));
+function invitationExpired(): NativeAuthError {
+  return new NativeAuthError('expired', 'El acceso temporal venció. Inicia sesión de nuevo.');
+}
+function authError(type?: string): NativeAuthError {
+  switch (type) {
+    case 'UserNotConfirmedException':
+      return new NativeAuthError('unconfirmed', 'Confirma tu correo antes de entrar.');
+    case 'PasswordResetRequiredException':
+      return new NativeAuthError('reset', 'Recupera tu contraseña para volver a entrar.');
+    case 'NotAuthorizedException':
+    case 'UserNotFoundException':
+      return new NativeAuthError('invalid', 'Revisa tu correo y contraseña e inténtalo de nuevo.');
+    case 'CodeMismatchException':
+      return new NativeAuthError(
+        'invalid',
+        'El código no coincide. Revisa los seis dígitos del correo.',
+      );
+    case 'ExpiredCodeException':
+      return new NativeAuthError('expired', 'El código venció. Solicita uno nuevo.');
+    case 'InvalidPasswordException':
+    case 'PasswordHistoryPolicyViolationException':
+      return new NativeAuthError(
+        'password',
+        'Elige otra contraseña de al menos 14 caracteres con mayúscula, minúscula, número y símbolo.',
+      );
+    case 'TooManyRequestsException':
+    case 'TooManyFailedAttemptsException':
+    case 'LimitExceededException':
+      return new NativeAuthError('rate', 'Espera unos minutos antes de volver a intentarlo.');
+    default:
+      return unavailable();
+  }
 }
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {

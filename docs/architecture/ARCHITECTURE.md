@@ -20,7 +20,7 @@ TASK-023 amplía Pilot con el [cierre y decisión privados](../contracts/pilot-d
 | Lambda SSR Node.js 24 ARM64 | Generar HTML de Angular detrás de CloudFront. | Sin permisos DynamoDB ni acceso a tablas de dominio. |
 | CloudFront, S3 privado y OAC | HTTPS, estáticos y acceso privado a orígenes. | Firma acceso a S3 y Function URL SSR. `/api/*` va a HTTP API sin caché operativa. |
 | API Gateway HTTP API | Enrutamiento y autorización JWT. | Verifica firma, emisor y audiencia o `client_id`; entrega claims verificados. |
-| Cognito | Identidad y sesión con authorization code y PKCE. | Cliente público sin secreto; registro propio con correo verificado y creación de espacio aislado. |
+| Cognito | Identidad, verificación de correo y sesión desde las pantallas de SedePulso. | Cliente público sin secreto; registro propio con correo verificado y creación de espacio aislado. |
 | Access | Resolver sedes, pertenencia, organización y rol. | Único servicio con acceso directo a `AccessTable`. |
 | Assets | Alta y consulta paginada de equipos. | Tabla propia; invoca Access por IAM. |
 | Inspections | Programación, pendientes, historial y cierre. | Tabla propia e índice de pendientes; invoca Access y Assets por IAM. |
@@ -46,7 +46,7 @@ El runtime de los servicios no usa transacciones entre dominios ni acceso direct
 ## Flujo web, identidad y autorización
 
 1. CloudFront obtiene HTML de la Lambda SSR y estáticos de S3 mediante OAC.
-2. Angular consulta `GET /api/config` para obtener configuración pública de Cognito. Inicia sesión con authorization code, PKCE y scopes OIDC.
+2. Angular consulta `GET /api/config` para obtener configuración pública de Cognito. En `/acceso` envía las credenciales directamente a Cognito con `InitiateAuth` y `USER_PASSWORD_AUTH`. Sólo conserva el token de acceso y los metadatos locales de sesión.
 3. El navegador envía el access token en `Authorization: Bearer …`. API Gateway verifica JWT; el backend exige `token_use=access`.
 4. Access busca pertenencia por el `sub` verificado y resuelve `orgId`, sedes y rol. Organización y rol no proceden del cuerpo ni de un encabezado elegido por el cliente.
 5. Assets, Inspections y Pilot usan ese contexto en claves y permisos. Las llamadas internas están limitadas por IAM a las funciones necesarias.
@@ -112,7 +112,7 @@ El [plan](../../plan/feature-mantenimiento-1.md) registra implementación, prueb
 
 - [Angular: SSR e híbrido](https://angular.dev/guide/ssr).
 - [CloudFront OAC para Lambda Function URL](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-lambda.html).
-- [Cognito: authorization code con PKCE](https://docs.aws.amazon.com/cognito/latest/developerguide/using-pkce-in-authorization-code.html).
+- [Inicio de sesión con Cognito](https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_InitiateAuth.html).
 - [HTTP API con CloudFormation](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigatewayv2-api.html).
 - [NgRx SignalStore](https://ngrx.io/guide/signals/signal-store).
 
@@ -120,7 +120,7 @@ El [plan](../../plan/feature-mantenimiento-1.md) registra implementación, prueb
 
 Cognito ejecuta validación previa y activación posterior a la confirmación. Los tres atributos persistidos describen organización, sede y zona horaria; no confieren permisos. El servidor deriva los IDs del sujeto verificado, fija `plan=pilot` y usa una transacción para persistir organización y pertenencia. Reintentos o confirmaciones repetidas conservan la asignación inicial. Véase [contrato de registro](../contracts/registration.md).
 
-Un WAF regional compartido sólo redirige `GET /signup` del dominio Cognito de cada ambiente hacia su `/registro`; login, recuperación y las API JSON mantienen su funcionamiento. Esto evita presentar un formulario del proveedor que no recoge los datos de la sede.
+La navegación pública de SedePulso enlaza a `/acceso`, `/registro` y `/recuperar` en el mismo origen. El formulario de registro pide los datos obligatorios de la sede y la validación previa en Cognito los exige también fuera del navegador. La aplicación deja de depender de la redirección de `/signup` del dominio administrado. Los enlaces antiguos guardados directamente a ese dominio deben sustituirse por `/registro` en el sitio de cada ambiente.
 
 GitHub usa OIDC con subject inmutable y roles por environment; el rol de servicio CloudFormation exige una boundary de ejecución por ambiente. Las promociones conservan las protecciones existentes. Cada deploy ejecuta comprobaciones de dominio, aprovisionamiento y orígenes privados. El [runbook OIDC](../runbooks/ci-oidc.md) detalla alcances y límites IAM.
 

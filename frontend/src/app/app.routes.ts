@@ -8,6 +8,17 @@ export const routes: Routes = [
     title: 'SedePulso · Mantenimiento preventivo por sede',
   },
   {
+    path: 'acceso',
+    loadComponent: () => import('./auth/sign-in.page').then((module) => module.SignInPage),
+    title: 'Entrar · SedePulso',
+  },
+  {
+    path: 'recuperar',
+    loadComponent: () =>
+      import('./auth/password-reset.page').then((module) => module.PasswordResetPage),
+    title: 'Recupera tu contraseña · SedePulso',
+  },
+  {
     path: 'registro',
     loadComponent: () =>
       import('./registration/registration.page').then((module) => module.RegistrationPage),
