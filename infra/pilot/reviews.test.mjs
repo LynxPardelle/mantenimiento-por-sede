@@ -73,12 +73,12 @@ function observerFixture() {
   let app = exported(); app.reviews = [];
   return { objects, setReviews: reviews => { app.reviews = reviews; }, setBaseline: value => { app.baselines = [value]; }, dependencies: {
     environment: 'production', checkedAt: '2026-11-10T13:00:00.000Z',
-    describeStack: name => ({ status: 'UPDATE_COMPLETE', outputs: { AccessTableName: 'access', AssetsTableName: 'assets', InspectionsTableName: 'inspections', PilotExportFunctionName: 'exporter' }, alarmNames: [`${name}-errors`] }),
+    describeStack: name => ({ status: 'UPDATE_COMPLETE', outputs: { AccessTableName: 'access', AssetsTableName: 'assets', InspectionsTableName: 'inspections', PilotExportFunctionName: 'exporter' } }),
     getEnrollments: async () => structuredClone(app),
     readJson: async key => { if (!objects.has(key)) throw new Error('missing'); return structuredClone(objects.get(key)); },
     putJson: async (key, value, options) => { if (options?.ifAbsent && objects.has(key)) return false; objects.set(key, structuredClone(value)); return true; },
     fetchJson: async url => url.endsWith('/api/config') ? { billingEnabled: false, signupEnabled: true } : { status: 'ok' },
-    aws: args => args[0] === 'cloudwatch' ? { MetricAlarms: ['platform', 'assets', 'inspections', 'pilot', 'frontend'].map(name => ({ AlarmName: `sedepulso-production-${name}-errors`, StateValue: 'OK', AlarmActions: [] })) } : { Table: { TableStatus: 'ACTIVE', ItemCount: 0 } },
+    aws: () => ({ Table: { TableStatus: 'ACTIVE', ItemCount: 0 } }),
     collect: async () => ({ code, assets: [], inspections: [], readCapacityUnits: 0.5 }),
   } };
 }
