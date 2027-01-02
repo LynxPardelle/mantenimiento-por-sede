@@ -31,12 +31,10 @@ El bootstrap conserva las protecciones existentes. Se detiene si un ambiente exi
 
 ## Variables de GitHub
 
-Cada environment contiene seis variables públicas de configuración, no secretos:
+Cada ambiente usa cuatro variables públicas de configuración.
 
 - `AWS_DEPLOY_ROLE_ARN`: rol OIDC del ambiente.
 - `CLOUDFORMATION_ROLE_ARN`: rol de servicio que recibe `cloudformation deploy --role-arn`.
-- `SIGNUP_WEB_ACL_ARN`: ACL regional compartido para dirigir el signup de Cognito al registro completo.
-- `COGNITO_WAF_POOL_READY`: `true` sólo cuando el bootstrap comprobó el pool y autorizó su ARN exacto. `false` crea únicamente la plataforma inicial, sin asociar ACL ni publicar servicios/frontend; después requiere repetir el bootstrap y el workflow.
 - `PILOT_OBSERVER_ROLE_ARN`: rol OIDC separado de observación privada del ambiente.
 - `PILOT_REPORT_BUCKET`: bucket privado de registros administrativos e informes; no es un origen web ni un artefacto público de GitHub.
 
@@ -48,7 +46,7 @@ Los stacks permitidos por la configuración actual son exactamente platform, pil
 
 Pilot conserva dos funciones con roles separados: la API sólo lee/escribe su tabla e invoca Access para autorizar; el exportador sólo consulta `PILOT#REGISTRY` con `LeadingKeys` y presencia de la clave exigida. El rol de despliegue puede invocar ese exportador exacto para comprobar el fixture técnico. El observador también puede invocarlo, pero no recibe `Query` directo sobre Pilot ni permiso para invocar su función de escritura. Los detalles del contrato y la línea base están en [inscripción del piloto](../contracts/pilot-enrollment.md).
 
-El rol observador sólo obtiene metadata de Access, Assets e Inspections; no lee membresías ni usuarios Cognito. Conserva lectura del registro S3 administrativo y escritura de informes cifrados en el prefijo del ambiente, sin modificar el registro ni borrar objetos. Descubre las alarmas métricas de los cinco stacks y consulta sus nombres exactos bajo el ARN del ambiente. La nueva definición contiene once alarmas, incluidas las dos de Pilot; el [runbook de métricas](piloto-metricas.md) explica el seguimiento y la distinción entre resultados publicados e históricos.
+El rol observador sólo obtiene metadata de Access, Assets e Inspections; no lee membresías ni usuarios Cognito. Conserva lectura del registro S3 administrativo y escritura de informes cifrados en el prefijo del ambiente, sin modificar el registro ni borrar objetos. Consulta los outputs de los cinco stacks sin permisos para alarmas. El [runbook de métricas](piloto-metricas.md) explica el seguimiento y la distinción entre resultados publicados e históricos.
 
 Algunos servicios asignan identificadores aleatorios o exigen `Resource: *` para crear o listar. El rol de servicio enumera las operaciones necesarias, restringe región y cuenta cuando el servicio lo admite y limita la solicitud del certificado al hostname correspondiente. Las escrituras de distribuciones CloudFront y certificados ACM exigen tags Product/Environment del ambiente. El tagging inicial exige los tags solicitados y no puede sobrescribir los de otro producto o ambiente. Las lecturas se separan de las escrituras. OAC y cache/response policies no soportan esos tags y mantienen un alcance de ARN de cuenta con operaciones enumeradas, sujeto al control de stacks y rol de servicio. Las políticas del rol de CloudFormation se dividen en managed policies del bootstrap para respetar cuotas de IAM. No se da un wildcard de acciones. Las rutas HTTP de API Gateway y las políticas CDN se gestionan desde los stacks autorizados.
 
@@ -64,15 +62,20 @@ Los dos primeros intentos de testing quedaron en ROLLBACK_COMPLETE antes de crea
 
 ## Registro de Cognito
 
-Un único WebACL regional, `sedepulso-signup-routing`, se comparte entre los tres pools. Tiene tres reglas: método GET, path exacto `/signup` y header Host exacto del dominio Cognito del ambiente. La acción es HTTP302 con `Location` a `/registro` del host del producto correspondiente. El default es Allow: no intercepta `/`, `/login`, `/oauth2/token`, recuperación de contraseña ni los POST.
+La portada enlaza a `/acceso` y `/registro`. El acceso ofrece crear cuenta en `/registro` y recuperar contraseña en `/recuperar`. El cliente web público de Cognito añade `ALLOW_USER_PASSWORD_AUTH`. Conserva los flujos administrativo, de renovación y de código OAuth con PKCE, junto con el dominio, el callback y los tiempos de sesión. Se mantienen los triggers y la verificación por correo. El texto del código sirve para registro y recuperación.
 
-Las reglas no inspeccionan PII ni registran muestras de solicitudes. Es una regla de enrutamiento del registro, no una suite general de prevención de abuso. AWS WAF tiene cargos propios; compartir el ACL evita crear uno por ambiente.
+La aplicación habla con Cognito directamente. El acceso desde un marcador antiguo del proveedor sigue siendo posible. Sin la regla anterior, un enlace directo a `/signup` del dominio de Cognito ya no redirige al producto. Los datos de organización y sede siguen siendo obligatorios y el trigger rechaza el alta incompleta. Usar siempre los enlaces del producto en comunicaciones y pruebas.
 
-La asociación de cada pool vive en su stack de plataforma con parámetro `SignupWebAclArn`. El rol CFN tiene permisos de asociación sobre ese ACL y los tres permisos dependientes de Cognito sobre el ARN exacto del pool propio. El bootstrap descubre el recurso `UserPool` del stack de cada ambiente y comprueba ARN, cuenta, región y tags Product/Environment antes de emitir esos permisos. No concede esos permisos cuando aún no existe el pool.
+### Transición desde las reglas de registro
 
-La integración WAF → Cognito no entrega el contexto ResourceTag en esa autorización dependiente: el primer despliegue real de development y una prueba STS acotada confirmaron AccessDenied aun con tags correctos. Por eso no se usa `userpool/*` con tags para esas tres acciones. WAF exige recurso global para desasociar/consultar algunas asociaciones; el permiso dependiente exacto de Cognito conserva el límite del pool propio.
+1. Mantener el stack `sedepulso-ci-oidc` y los roles vigentes durante las tres promociones. El rol CloudFormation necesita `ReadOrRemoveOwnPoolAssociation` en `us-east-1`, `OwnPoolWafAssociation` sobre el pool exacto de ese ambiente y `SharedSignupAcl` sobre el ARN compartido para permitir la reversión. El rol GitHub ya consulta sus propias pilas mediante `DescribeStacks` y `ListStackResources`. La prueba de `InitiateAuth` usa el cliente público. Ninguna prueba de PR consulta AWS.
+2. Promover primero a development. `deploy.mjs --verify` comprueba el estado de la plataforma y sólo conserva la asociación existente si el recurso y el ARN corresponden a `sedepulso-signup-routing` de esta cuenta y región. Usa `platform/transition.yaml` mientras instala el flujo nativo y publica los servicios y el frontend. Una pila nueva o migrada omite esta fase. Las variables antiguas `SIGNUP_WEB_ACL_ARN` y `COGNITO_WAF_POOL_READY` no intervienen.
+3. El mismo proceso ejecuta `smoke-cloud`, `provision-signup-smoke` y `verify-web` antes de retirar la asociación. Comprueba identidad desechable, JWT de ambos flujos contra la sede correcta, limpieza, enlaces de portada, rutas de la aplicación con el mismo JavaScript, orígenes privados, endpoints anteriores de Cognito y `billingEnabled=false`. Al terminar, verifica que la asociación siga siendo la misma y aplica la plantilla final de plataforma del mismo paquete. Un fallo de publicación o de los smokes impide esa segunda actualización. El observador se comprueba después con su rol separado.
+4. En navegador, verificar ambas entradas al registro, una cuenta técnica con correo controlado, recuperación con código, acceso, sede y rol, cierre de sesión y una sesión previa. Comprobar también una transacción PKCE en curso. El smoke suprime el correo y no ejerce esos recorridos de navegador. Si hay un fallo, detener la promoción. Con la ACL y los roles originales disponibles se puede restaurar la asociación desde la plantilla de transición con el ARN original antes de volver al frontend anterior. Nunca sustituir el pool ni el cliente. Repetir en testing antes de main.
+5. Tras verificar los tres ambientes, revisar el cambio compartido. El bootstrap `checkMigration` valida los pools y sus etiquetas, revisa las cinco pilas por ambiente y bloquea la retirada mientras haya alarmas o asociaciones pendientes. Consulta también `wafv2:ListResourcesForWebACL` sobre el ARN exacto con la sesión administradora para las ocho clases regionales, incluido `AGENTCORE_GATEWAY`. Usar una AWS CLI compatible. Si alguna consulta falla o encuentra asociaciones, se detiene. Comprobar aparte que no hay reglas añadidas ni cambios de permisos inesperados.
+6. Actualizar al final sólo el stack compartido para retirar la ACL, sus tres reglas y los permisos que ya no se usan. Revisar el cambio de políticas por acción y recurso, pues la plantilla reparte las acciones en políticas según tamaño. Conservar los roles, OIDC, límites y buckets. No borrar la pila compartida. Una vez retirado el recurso, cualquier reversión debe conservar el acceso nativo.
 
-La primera creación de un ambiente requiere dos fases: crear la plataforma con `SignupWebAclArn` vacío, volver a ejecutar el bootstrap administrador para descubrir y autorizar el ARN recién creado, y desplegar de nuevo con el ACL configurado. No publicar el frontend antes de terminar la asociación y las verificaciones. Al sustituir un pool en el futuro, repetir ese bootstrap; nunca ampliar el alcance a todos los pools para evitarlo.
+### Antecedentes de la asociación retirada
 
 El 19 de noviembre de 2026 el primer deploy OIDC de development confirmó la federación, pero la asociación falló por ese contexto de tags ausente. El rollback intentó quitar las nuevas permissions boundaries y revertir atributos Cognito aditivos, ambas operaciones impedidas. Se completó conservando las boundaries y omitiendo únicamente `HealthFunctionRole`, `AccessFunctionRole`, `ConfigFunctionRole` y `UserPool`. El siguiente deploy, run 44615962505, realineó esos recursos, recreó los triggers y completó los tres smokes. Los runs posteriores confirmaron el estado sano: ese incidente quedó resuelto sin recrear el pool o las tablas ni habilitar la eliminación de boundaries.
 
@@ -115,7 +118,7 @@ La promoción development → testing → main terminó con los cuatro stacks de
 
 Cada artefacto final contiene manifest.json y los reportes smoke, signup y web del ambiente. En un rerun se seleccionó el artifact ID más reciente por created_at; no se eliminó la evidencia del primer intento. Los IDs y SHA anteriores identifican la aplicación verificada, aunque después se promueva documentación sin volver a desplegar runtime.
 
-El stack `sedepulso-ci-oidc` quedó actualizado y `COGNITO_WAF_POOL_READY=true` en los tres environments. Los tres permisos dependientes de Cognito para WAF se restringen actualmente a estos ARN, verificados contra su stack y tags:
+El stack `sedepulso-ci-oidc` quedó actualizado y `COGNITO_WAF_POOL_READY=true` en los tres environments. Los tres permisos dependientes de Cognito para WAF se restringieron entonces a estos ARN, verificados contra su stack y tags:
 
 | Ambiente | UserPool autorizado |
 | --- | --- |
@@ -131,7 +134,7 @@ Una lectura administrativa limitada al grupo ApiAccessLogs de cada stack confirm
 | testing | 22:39:31.169Z | `drvnkpw6pb` |
 | production | 23:00:04.523Z | `f19ijtny5a` |
 
-Las tres alarmas ApiServerErrors se comprobaron con DescribeStackResource y DescribeAlarms: AWS/ApiGateway, métrica 5xx, dimensión ApiId exacta, Sum/300s, threshold 1 con GreaterThanOrEqualToThreshold y TreatMissingData=notBreaching. AlarmActions está vacío: existe el detector, el canal de notificación sigue pendiente. No se inyectaron fallos ni se alteró artificialmente el estado de las alarmas.
+Antes del retiro, las tres alarmas ApiServerErrors se comprobaron con DescribeStackResource y DescribeAlarms: AWS/ApiGateway, métrica 5xx, dimensión ApiId exacta, Sum/300s, threshold 1 con GreaterThanOrEqualToThreshold y TreatMissingData=notBreaching. En esa verificación, AlarmActions estaba vacío. No se inyectaron fallos ni se alteró artificialmente el estado de las alarmas.
 
 ## Fuentes primarias
 

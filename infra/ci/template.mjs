@@ -6,39 +6,12 @@ const version = '2012-10-17';
 const statement = (Sid, Action, Resource, Condition) => ({ Sid, Effect: 'Allow', Action, Resource, ...(Condition ? { Condition } : {}) });
 const policy = (Statement) => ({ Version: version, Statement });
 
-export function buildCiTemplate({ account, providerArn, hostedZoneId, subjectPrefix = `repo:${repository}`, region = 'us-east-1', userPoolArns = {} }) {
+export function buildCiTemplate({ account, providerArn, hostedZoneId, subjectPrefix = `repo:${repository}`, region = 'us-east-1' }) {
   if (!/^\d{12}$/.test(account) || region !== 'us-east-1' || !/^Z[A-Z0-9]+$/.test(hostedZoneId)) throw new Error('Parámetros de CI no válidos.');
   if (!/^repo:LynxPardelle(?:@\d+)?\/mantenimiento-por-sede(?:@\d+)?$/.test(subjectPrefix)) throw new Error('El subject OIDC no corresponde al repositorio de SedePulso.');
-  for (const [environment, arn] of Object.entries(userPoolArns)) {
-    if (!environments.includes(environment) || !new RegExp(`^arn:aws:cognito-idp:${region}:${account}:userpool/${region}_[A-Za-z0-9]+$`).test(arn)) throw new Error('El ARN de UserPool no corresponde a la cuenta o región de SedePulso.');
-  }
-  if (new Set(Object.values(userPoolArns)).size !== Object.values(userPoolArns).length) throw new Error('Cada ambiente debe tener su propio UserPool.');
   const template = { AWSTemplateFormatVersion: '2010-09-09', Description: 'SedePulso - OIDC por ambiente y roles CloudFormation con boundary runtime', Resources: {}, Outputs: {} };
   const artifacts = `sedepulso-artifacts-${account}-${region}`;
   const globalRegion = { StringEquals: { 'aws:RequestedRegion': region } };
-  const signupAclArn = { 'Fn::GetAtt': ['SignupWebAcl', 'Arn'] };
-  const match = (FieldToMatch, SearchString, Type = 'NONE') => ({ ByteMatchStatement: { FieldToMatch, SearchString, PositionalConstraint: 'EXACTLY', TextTransformations: [{ Priority: 0, Type }] } });
-  template.Resources.SignupWebAcl = {
-    Type: 'AWS::WAFv2::WebACL',
-    Properties: {
-      Name: 'sedepulso-signup-routing', Scope: 'REGIONAL',
-      Description: 'Route GET /signup from Cognito to the complete product registration page',
-      DefaultAction: { Allow: {} },
-      VisibilityConfig: { CloudWatchMetricsEnabled: true, SampledRequestsEnabled: false, MetricName: 'sedepulso-signup-routing' },
-      Rules: environments.map((environment, Priority) => ({
-        Name: 'signup-' + environment, Priority,
-        Statement: { AndStatement: { Statements: [
-          match({ Method: {} }, 'GET'),
-          match({ UriPath: {} }, '/signup'),
-          match({ SingleHeader: { Name: 'host' } }, `sedepulso-${environment}-${account}.auth.${region}.amazoncognito.com`, 'LOWERCASE'),
-        ] } },
-        Action: { Block: { CustomResponse: { ResponseCode: 302, ResponseHeaders: [{ Name: 'Location', Value: `https://sedepulso${environment === 'production' ? '' : '-' + environment}.lynxpardelle.com/registro` }] } } },
-        VisibilityConfig: { CloudWatchMetricsEnabled: true, SampledRequestsEnabled: false, MetricName: 'signup-' + environment },
-      })),
-      Tags: [{ Key: 'Product', Value: 'sedepulso' }, { Key: 'Purpose', Value: 'signup-routing' }],
-    },
-  };
-  template.Outputs.SignupWebAclArn = { Value: signupAclArn };
   for (const environment of environments) {
     const id = environment[0].toUpperCase() + environment.slice(1);
     const prefix = `sedepulso-${environment}-`;
@@ -94,11 +67,6 @@ export function buildCiTemplate({ account, providerArn, hostedZoneId, subjectPre
             statement('CreateTaggedUserPool', 'cognito-idp:CreateUserPool', '*', { StringEquals: { 'aws:RequestTag/Product': 'sedepulso', 'aws:RequestTag/Environment': environment, 'aws:RequestedRegion': region } }),
             statement('ManageUserPool', ['cognito-idp:DescribeUserPool', 'cognito-idp:UpdateUserPool', 'cognito-idp:DeleteUserPool', 'cognito-idp:GetUserPoolMfaConfig', 'cognito-idp:SetUserPoolMfaConfig', 'cognito-idp:AddCustomAttributes', 'cognito-idp:CreateUserPoolClient', 'cognito-idp:DescribeUserPoolClient', 'cognito-idp:UpdateUserPoolClient', 'cognito-idp:DeleteUserPoolClient', 'cognito-idp:ListUserPoolClients', 'cognito-idp:ListUserPoolClientSecrets', 'cognito-idp:CreateUserPoolDomain', 'cognito-idp:UpdateUserPoolDomain', 'cognito-idp:DeleteUserPoolDomain', 'cognito-idp:TagResource', 'cognito-idp:UntagResource', 'cognito-idp:ListTagsForResource'], pool, poolTags),
             statement('ReadUserPoolDomain', 'cognito-idp:DescribeUserPoolDomain', '*', globalRegion),
-            // WAF's dependent Cognito authorization does not supply ResourceTag context.
-            // Discover the exact tagged pool during administrator bootstrap; omit until it exists.
-            ...(userPoolArns[environment] ? [statement('OwnPoolWafAssociation', ['cognito-idp:AssociateWebACL', 'cognito-idp:DisassociateWebACL', 'cognito-idp:GetWebACLForResource'], userPoolArns[environment])] : []),
-            statement('SharedSignupAcl', ['wafv2:AssociateWebACL', 'wafv2:GetWebACL', 'wafv2:ListResourcesForWebACL'], signupAclArn),
-            statement('ReadOrRemoveOwnPoolAssociation', ['wafv2:GetWebACLForResource', 'wafv2:DisassociateWebACL'], '*', globalRegion),
             statement('ManageHttpApi', ['apigateway:GET', 'apigateway:POST', 'apigateway:PUT', 'apigateway:PATCH', 'apigateway:DELETE'], [`arn:aws:apigateway:${region}::/apis`, `arn:aws:apigateway:${region}::/apis/*`, `arn:aws:apigateway:${region}::/tags/*`]),
             statement('CreateCdnResources', ['cloudfront:CreateDistribution', 'cloudfront:CreateOriginAccessControl', 'cloudfront:CreateCachePolicy', 'cloudfront:CreateOriginRequestPolicy', 'cloudfront:CreateResponseHeadersPolicy'], '*', globalRegion),
             statement('ReadCdnResources', ['cloudfront:GetDistribution', 'cloudfront:GetDistributionConfig', 'cloudfront:GetOriginAccessControl', 'cloudfront:GetCachePolicy', 'cloudfront:GetCachePolicyConfig', 'cloudfront:GetOriginRequestPolicy', 'cloudfront:GetOriginRequestPolicyConfig', 'cloudfront:GetResponseHeadersPolicy', 'cloudfront:GetResponseHeadersPolicyConfig', 'cloudfront:ListTagsForResource'], cloudfront),
@@ -116,7 +84,6 @@ export function buildCiTemplate({ account, providerArn, hostedZoneId, subjectPre
             // HTTP API AccessLogSettings uses legacy log-delivery permissions without resource ARN support.
             statement('EnableHttpApiLogDelivery', ['logs:CreateLogDelivery', 'logs:GetLogDelivery', 'logs:UpdateLogDelivery', 'logs:DeleteLogDelivery', 'logs:ListLogDeliveries', 'logs:PutResourcePolicy', 'logs:DescribeResourcePolicies'], '*', globalRegion),
             statement('DescribeLogGroups', 'logs:DescribeLogGroups', '*', globalRegion),
-            statement('ErrorAlarms', ['cloudwatch:PutMetricAlarm', 'cloudwatch:DeleteAlarms', 'cloudwatch:DescribeAlarms', 'cloudwatch:TagResource', 'cloudwatch:UntagResource', 'cloudwatch:ListTagsForResource'], `arn:aws:cloudwatch:${region}:${account}:alarm:${prefix}*`),
             statement('ServerlessTransform', 'cloudformation:CreateChangeSet', transform),
           ]),
         }],

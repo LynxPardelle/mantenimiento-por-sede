@@ -10,7 +10,7 @@ La captura del piloto incluye inscripción y línea base, revisiones semanales y
 
 Angular 22 y NgRx SignalStore forman la interfaz. Angular SSR se sirve desde una Lambda Node.js 24 ARM64 detrás de CloudFront; los estáticos se sirven desde S3 privado. CloudFront usa Origin Access Control para ambos orígenes y dirige `/api/*` a API Gateway HTTP API. La Lambda SSR no tiene permisos DynamoDB.
 
-El backend se divide en microservicios con Lambdas, roles, tablas y stacks propios: plataforma y Access, Assets, Inspections y Piloto, además del stack frontend. Los servicios resuelven pertenencia y rol invocando Access por IAM; Inspections valida el equipo invocando Assets. Piloto conserva alcance, objetivos y línea base, y exporta sólo agregados al observador mediante una Lambda separada de lectura. No comparten acceso directo a sus tablas. Cognito proporciona inicio de sesión con authorization code y PKCE, cliente público sin secreto y registro con correo verificado.
+El backend se divide en microservicios con Lambdas, roles, tablas y stacks propios: plataforma y Access, Assets, Inspections y Piloto, además del stack frontend. Los servicios resuelven pertenencia y rol invocando Access por IAM; Inspections valida el equipo invocando Assets. Piloto conserva alcance, objetivos y línea base, y exporta sólo agregados al observador mediante una Lambda separada de lectura. No comparten acceso directo a sus tablas. SedePulso ofrece registro, acceso y recuperación en sus propias pantallas. Cognito verifica el correo y las credenciales mediante un cliente público sin secreto.
 
 | Ambiente | Rama | Dominio |
 | --- | --- | --- |
@@ -63,11 +63,10 @@ Para empaquetar y desplegar development desde PowerShell, una vez completado el 
 
 ```powershell
 node infra/tools/package.mjs
-$env:COGNITO_WAF_POOL_READY = 'true'
-node infra/tools/deploy.mjs --environment development
+node infra/tools/deploy.mjs --environment development --verify
 ```
 
-Un ambiente nuevo usa primero `COGNITO_WAF_POOL_READY=false`; el script crea sólo plataforma y se detiene. Repetir el bootstrap y reejecutar el workflow original de push con el pool preparado, antes de publicar el resto. Las entregas habituales se hacen por GitHub Actions.
+Las entregas habituales se hacen por GitHub Actions. El despliegue completo con `--verify` comprueba el acceso con Cognito, la creación de la sede y las rutas públicas. Una asociación antigua de redirección se retira sólo al terminar estas verificaciones. Los ambientes nuevos se crean sin ella.
 
 El despliegue modifica recursos AWS. El [runbook](docs/runbooks/despliegue.md) explica requisitos, identidades técnicas, smoke y actualización de un servicio. Testing y producción siguen `development → testing → main`.
 
